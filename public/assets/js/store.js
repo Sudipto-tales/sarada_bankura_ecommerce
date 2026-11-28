@@ -457,6 +457,8 @@
       setText('[data-gst]', inr(gst, true));
       setText('[data-advance]', inr(Math.ceil((line + gst) * d.advance - 1e-9) / 100, true));
       setText('[data-qty-label]', num(q));
+      var bx = cur || d, bn = $('[data-box-note]');
+      if (bn) { bn.hidden = !bx.pieces_per_box; bn.textContent = bx.pieces_per_box ? '= ' + num(q * bx.pieces_per_box) + ' pieces · ' + num(Math.round(q * bx.pack_qty * 100) / 100) + ' sq ft' : ''; }
       var wa = $('[data-wa-order]');
       if (wa && d.wa) wa.href = 'https://wa.me/' + d.wa + '?text=' + encodeURIComponent(wa.getAttribute('data-wa-base') + (cur ? ' (' + cur.title + ')' : '') + ', ' + num(q) + ' ' + unit);
     }
@@ -476,7 +478,8 @@
     function calc() {
       if (!cl) return 0;
       var a = (parseFloat(cl.value) || 0) * (parseFloat(cw.value) || 0), w = Math.ceil(a * 1.08), pack = cur ? cur.pack_qty : d.pack_qty;
-      var need = pack ? Math.ceil(w / pack) : w;
+      var bx = cur || d, pcs = bx.pieces_per_box, pa = bx.piece_area;
+      var need = pcs && pa ? Math.ceil(Math.ceil(w / pa - 1e-9) / pcs) : (pack ? Math.ceil(w / pack) : w);
       cout.textContent = a.toLocaleString('en-IN') + ' sq ft + 8% wastage = ' + w.toLocaleString('en-IN') + ' sq ft' + (pack ? ' → ' + need + ' ' + unit : '');
       return need;
     }
@@ -493,6 +496,7 @@
       var cw2 = $('[data-compare-wrap]'); if (cw2) { cw2.hidden = !v.compare; setText('[data-compare]', v.compare ? inr(v.compare, true) : ''); setText('[data-off]', v.off); }
       var pk = $('[data-pack]'); if (pk) { pk.hidden = !(v.pack_qty && v.pack_unit); pk.textContent = v.pack_qty && v.pack_unit ? '1 ' + v.unit + ' = ' + num(v.pack_qty) + ' ' + v.pack_unit + ' (' + inr(v.price / v.pack_qty, true) + '/' + v.pack_unit + ') · ' : ''; }
       var ps = $('[data-pack-spec]'); if (ps) { ps.hidden = !(v.pack_qty && v.pack_unit); setText('[data-pack-qty]', num(v.pack_qty)); }
+      [['[data-pieces-spec]', '[data-pieces-text]', v.pieces_per_box ? v.pieces_per_box + ' pcs × ' + num(v.piece_area) + ' sq ft' : ''], ['[data-cover-spec]', '[data-cover-text]', v.pieces_per_box ? Number(v.pack_qty).toFixed(2) + ' sq ft' : '']].forEach(function (r) { var el = $(r[0]); if (el) { el.hidden = !r[2]; setText(r[1], r[2]); } });
       var mh = $('[data-min-help]'); if (mh) { mh.hidden = !v.min_qty; setText('[data-min]', num(v.min_qty)); }
       $$('[data-variant-input]').forEach(function (i) { i.value = v.id; });
       if (qtyIn) { qtyIn.min = num(v.min_qty || step); qtyIn.value = num(clampQty(parseFloat(qtyIn.value) || 0)); }
@@ -648,42 +652,86 @@
       });
       $('#opts').hidden = s.options.length < 2;
     }
+    var LBL = { floor: ['Length ft', 'Width ft', 'Minus sq ft'], wall: ['Wall width ft', 'Height ft', 'Doors & windows sq ft'], sqft: ['Sq ft', '', ''] };
+    function labels(r) {
+      var t = ($('[data-k=type]', r) || {}).value || 'floor', L = LBL[t] || LBL.floor;
+      $('[data-lbl=l]', r).textContent = L[0]; $('[data-lbl=w]', r).textContent = L[1]; $('[data-lbl=minus]', r).textContent = L[2];
+      $('[data-wrap=w]', r).style.visibility = $('[data-wrap=minus]', r).style.visibility = t === 'sqft' ? 'hidden' : '';
+    }
+    function opt() { var s = stone(); return s.options[+optSel.value || 0] || s.options[0]; }
+    function boxed(o) { return !isSqft(o.unit) && o.pack_qty && isSqft(o.pack_unit); }
+    function steps(q, s, o) {
+      var st = s.step || 1; q = Math.ceil(n(q / st)) * st;
+      if (o.min_qty && q < o.min_qty) q = Math.ceil(n(o.min_qty / st)) * st;
+      return n(q);
+    }
     function calc() {
-      var area = 0;
+      var area = 0, list = [];
       $$('[data-room]', rooms).forEach(function (r) {
+        labels(r);
         var g = function (k) { return Math.max(0, parseFloat(($('[data-k=' + k + ']', r) || {}).value) || 0); };
-        area += Math.max(0, g('l') * g('w') - g('minus'));
+        var t = $('[data-k=type]', r).value, a = t === 'sqft' ? g('l') : Math.max(0, g('l') * g('w') - g('minus'));
+        area += a; list.push(($('[data-k=name]', r).value || 'Area') + ' · ' + fmt(a) + ' sq ft');
       });
-      var wst = +$('#waste').value, need = area * (1 + wst / 100), s = stone(), o = s.options[+optSel.value || 0] || s.options[0];
-      var step = s.step || 1, qty;
+      var wr = $('input[name=waste]:checked', root), wst = wr ? +wr.value : 8, need = n(area * (1 + wst / 100)), s = stone(), o = opt();
+      var pcs = o.pieces_per_box, pa = o.piece_area, box = boxed(o), qty = 0, pneed = 0;
       if (isSqft(o.unit)) qty = need;
-      else if (o.pack_qty && isSqft(o.pack_unit)) qty = need / o.pack_qty;
-      else qty = 0; // sold per piece / slab: can't be derived from an area
-      if (qty > 0) {
-        qty = Math.ceil(n(qty / step)) * step;
-        if (o.min_qty && qty < o.min_qty) qty = Math.ceil(n(o.min_qty / step)) * step;
-        qty = n(qty);
-      }
+      else if (box && pcs && pa) { pneed = Math.ceil(n(need / pa)); qty = pneed / pcs; }
+      else if (box) qty = need / o.pack_qty;
+      if (qty > 0) qty = steps(box ? Math.ceil(n(qty)) : qty, s, o);
+      var got = pcs && box ? qty * pcs : 0;
       var sub = Math.round(qty * o.price * 100) / 100, gst = d.tax_rate > 0 ? Math.round(sub * d.tax_rate) / 100 : 0, total = Math.round((sub + gst) * 100) / 100;
-      out('name', s.name); out('rate', (o.title ? o.title + ' · ' : '') + inr(o.price, true) + ' / ' + o.unit);
-      out('area', fmt(area) + ' sq ft'); out('waste', wst); out('need', fmt(Math.ceil(need)) + ' sq ft');
-      out('order', qty > 0 ? fmt(qty) + ' ' + o.unit + (o.pack_qty && o.pack_unit && !isSqft(o.unit) ? ' (' + fmt(qty * o.pack_qty) + ' ' + o.pack_unit + ')' : '') : 'Ask us — sold per ' + o.unit);
+      out('name', s.name); out('rate', (o.title ? o.title + ' · ' : '') + inr(o.price, true) + ' / ' + o.unit + (box ? ' · ' + inr(o.price / o.pack_qty, true) + '/sq ft' : ''));
+      out('area', fmt(area) + ' sq ft'); out('waste', wst); out('need', fmt(need) + ' sq ft');
+      out('order', qty > 0 ? fmt(qty) + ' ' + o.unit : 'Ask us');
+      out('pcs', got ? fmt(got) + ' pcs · ' + fmt(n(qty * o.pack_qty)) + ' sq ft' : '—');
+      out('pneed', pneed ? fmt(pneed) + ' pcs' : '—'); out('spare', got ? fmt(got - pneed) + ' pcs' : '—');
+      $$('[data-pcs-row]', root).forEach(function (el) { el.hidden = !got; });
+      var al = $('[data-out-list=areas]', root); if (al) al.innerHTML = list.length > 1 ? list.map(function (x) { return '<p>' + x.replace(/[&<>]/g, '') + '</p>'; }).join('') : '';
       out('sub', inr(sub, true)); out('gst', inr(gst, true)); out('total', inr(total, true));
       out('advance', inr(Math.ceil(total * d.advance_percent) / 100, true));
+      out('barqty', qty > 0 ? fmt(qty) + ' ' + o.unit + (got ? ' · ' + fmt(got) + ' pcs' : '') : 'Ask us — sold per ' + o.unit);
       out('add', qty > 0 ? 'Add ' + fmt(qty) + ' ' + o.unit + ' to bag' : 'Add to bag');
       form.elements.product_id.value = s.id; form.elements.variant_id.value = o.id; form.elements.qty.value = qty > 0 ? qty : '';
       $('button', form).disabled = !(qty > 0);
       var view = $('[data-out=view]', root); if (view) view.href = d.base + s.url;
+      boxInfo(o);
+    }
+    /* "what's in a box" + quick converter (full boxes only) */
+    var conv = { box: $('[data-conv=box]', root), pcs: $('[data-conv=pcs]', root), sqft: $('[data-conv=sqft]', root) };
+    function boxInfo(o) {
+      var sec = $('#boxSec'), box = boxed(o), pcs = o.pieces_per_box, pa = o.piece_area;
+      if (sec) sec.hidden = !box;
+      if (!box) return;
+      out('boxline', '1 ' + o.unit + ' = ' + (pcs && pa ? pcs + ' pieces × ' + n(pa) + ' sq ft = ' : '') + Number(o.pack_qty).toFixed(2) + ' sq ft');
+      var pic = $('[data-box-pic]', root), k = Math.min(pcs || 0, 12);
+      if (pic) { pic.hidden = !k; pic.style.gridTemplateColumns = 'repeat(' + Math.min(k, 4) + ',28px)'; pic.innerHTML = new Array(k + 1).join('<span style="width:28px;height:28px;border-radius:4px;background:#fff;border:1px solid rgba(21,33,31,.18)"></span>'); }
+      $('[data-conv=pcs]', root).closest('label').hidden = !pcs;
+      fromBoxes();
+    }
+    function fromBoxes() { var o = opt(), b = Math.max(0, Math.ceil(+conv.box.value || 0)); if (o.pieces_per_box) conv.pcs.value = b * o.pieces_per_box; conv.sqft.value = n(b * o.pack_qty); }
+    if (conv.box) {
+      conv.box.addEventListener('input', fromBoxes);
+      conv.pcs.addEventListener('change', function () { var o = opt(); if (o.pieces_per_box) { conv.box.value = Math.ceil(n((+conv.pcs.value || 0) / o.pieces_per_box)); fromBoxes(); } });
+      conv.sqft.addEventListener('change', function () { var o = opt(); conv.box.value = Math.ceil(n((+conv.sqft.value || 0) / o.pack_qty)); fromBoxes(); });
     }
     rooms.addEventListener('input', calc);
+    rooms.addEventListener('change', calc);
     rooms.addEventListener('click', function (e) {
       var b = e.target.closest('[data-del]');
       if (b && $$('[data-room]', rooms).length > 1) { rooms.removeChild(b.closest('[data-room]')); calc(); }
     });
     $('#addRoom').addEventListener('click', function () {
       var r = tpl.cloneNode(true), k = $$('[data-room]', rooms).length + 1;
-      $('[data-k=name]', r).value = 'Room ' + k; $('[data-k=l]', r).value = 10; $('[data-k=w]', r).value = 10; $('[data-k=minus]', r).value = 0;
+      $('[data-k=name]', r).value = 'Area ' + k; $('[data-k=type]', r).value = 'floor'; $('[data-k=l]', r).value = 10; $('[data-k=w]', r).value = 10; $('[data-k=minus]', r).value = 0;
       rooms.appendChild(r); icons(); calc();
+    });
+    var kinds = $('#kinds');
+    if (kinds) kinds.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-kind]'); if (!b) return;
+      $$('[data-kind]', kinds).forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+      var k = b.getAttribute('data-kind');
+      $$('#stones > label', root).forEach(function (l) { l.hidden = !!k && l.getAttribute('data-kind') !== k; });
     });
     $('#stones').addEventListener('change', function () { fillOpts(); calc(); });
     optSel.addEventListener('change', calc);

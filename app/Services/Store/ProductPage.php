@@ -204,6 +204,7 @@ final class ProductPage
                 'unit' => (string) ($v['unit'] ?: $unit),
                 'pack_qty' => $packQty,
                 'pack_unit' => (string) ($v['pack_unit'] ?: ($pricing['pack_unit'] ?? '')),
+            ] + \App\Services\Catalog\BoxContents::pick($v, $pricing ?: null) + [
                 'min_qty' => $v['min_order_qty'] !== null ? (float) $v['min_order_qty'] : ($pricing && $pricing['min_order_qty'] !== null ? (float) $pricing['min_order_qty'] : null),
                 'active' => (string) $v['status'] === 'active',
                 'is_default' => (int) $v['is_default'] === 1,
@@ -341,6 +342,8 @@ final class ProductPage
             'unit' => (string) ($r['unit'] ?? ''),
             'pack_qty' => $r && $r['pack_qty'] !== null ? (float) $r['pack_qty'] : null,
             'pack_unit' => (string) ($r['pack_unit'] ?? ''),
+            'pieces_per_box' => $r && (int) ($r['pieces_per_box'] ?? 0) > 0 ? (int) $r['pieces_per_box'] : null,
+            'piece_area' => $r && (float) ($r['piece_area'] ?? 0) > 0 ? (float) $r['piece_area'] : null,
             'min_qty' => $r && $r['min_order_qty'] !== null ? (float) $r['min_order_qty'] : null,
             'step' => $r && $r['order_step'] !== null && (float) $r['order_step'] > 0 ? (float) $r['order_step'] : null,
         ];

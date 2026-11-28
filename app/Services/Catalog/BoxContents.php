@@ -81,6 +81,28 @@ final class BoxContents
         return [['pieces_per_box' => $pieces, 'piece_area' => $area, 'pack_qty' => $packQty, 'pack_unit' => $packUnit], $error];
     }
 
+    /**
+     * The piece count that applies to a variant: its own when set, else the product's, but only
+     * when the variant doesn't have its own sq ft per box (that would be a different box).
+     *
+     * @param array<string,mixed>|null $variant
+     * @param array<string,mixed>|null $product
+     * @return array{pieces_per_box: ?int, piece_area: ?float}
+     */
+    public static function pick(?array $variant, ?array $product): array
+    {
+        $int = static fn($x): ?int => $x !== null && $x !== '' && (int) $x > 0 ? (int) $x : null;
+        $flt = static fn($x): ?float => $x !== null && $x !== '' && (float) $x > 0 ? (float) $x : null;
+        if ($variant !== null && $int($variant['pieces_per_box'] ?? null) !== null) {
+            return ['pieces_per_box' => $int($variant['pieces_per_box']), 'piece_area' => $flt($variant['piece_area'] ?? null)];
+        }
+        if ($variant !== null && $flt($variant['pack_qty'] ?? null) !== null) {
+            return ['pieces_per_box' => null, 'piece_area' => null];
+        }
+
+        return ['pieces_per_box' => $int($product['pieces_per_box'] ?? null), 'piece_area' => $flt($product['piece_area'] ?? null)];
+    }
+
     /** "4 pcs × 3.875 sq ft = 15.50 sq ft", or null when the piece count is unknown. */
     public static function label(?int $pieces, ?float $area, ?float $packQty): ?string
     {

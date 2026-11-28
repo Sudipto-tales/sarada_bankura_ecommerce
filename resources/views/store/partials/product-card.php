@@ -50,7 +50,7 @@ $sub = $c['specs'] !== [] ? implode(' · ', $c['specs']) : $c['stone_type'];
           <?php if ($c['compare']): ?><del class="text-[12.5px] text-ink-300"><?= e(store_inr($c['compare'])) ?></del><span class="text-[11.5px] font-bold text-copper"><?= (int) $c['off'] ?>% off</span><?php endif; ?>
         </p>
         <?php if ($c['pack_qty'] && $c['pack_unit']): ?>
-        <p class="text-[11.5px] text-ink-400">1 <?= e($c['unit'] ?: 'box') ?> = <?= e(rtrim(rtrim(number_format($c['pack_qty'], 3, '.', ''), '0'), '.')) ?> <?= e($c['pack_unit']) ?> · <?= e(store_inr($c['price'] / $c['pack_qty'])) ?>/<?= e($c['pack_unit']) ?></p>
+        <p class="text-[11.5px] text-ink-400">1 <?= e($c['unit'] ?: 'box') ?> = <?= !empty($c['pieces_per_box']) ? e($c['pieces_per_box'] . ' pcs · ') : '' ?><?= e(rtrim(rtrim(number_format($c['pack_qty'], 3, '.', ''), '0'), '.')) ?> <?= e($c['pack_unit']) ?> · <?= e(store_inr($c['price'] / $c['pack_qty'])) ?>/<?= e($c['pack_unit']) ?></p>
         <?php endif; ?>
       <?php endif; ?>
     </div>
