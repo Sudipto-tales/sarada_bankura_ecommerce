@@ -58,7 +58,57 @@ function stone(o) {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600" viewBox="0 0 600 600"><filter id="m" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="${fx} ${fy}" numOctaves="5" seed="${seed}" result="n"/><feColorMatrix in="n" type="matrix" values="${A}" result="a"/><feComponentTransfer in="a" result="c"><feFuncA type="linear" slope="${cloud}" intercept="-.12"/></feComponentTransfer><feFlood flood-color="${tint}"/><feComposite in2="c" operator="in" result="cl"/>${veins}${g}<feMerge><feMergeNode in="cl"/><feMergeNode in="veins"/>${gold ? '<feMergeNode in="gold"/>' : ''}</feMerge></filter><rect width="600" height="600" fill="${base}"/><rect width="600" height="600" filter="url(#m)"/></svg>`;
   return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
 }
-const U = (id, w = 900) => `https://images.unsplash.com/photo-${id}?w=${w}&q=75&auto=format&fit=crop`;
+/* ---------- procedural scenario artwork (stands in for a scenario set's product_media) ----------
+   One 900 × 300 picture cut into three 300 × 300 boxes: 1 Sea (left) · 2 Fishes (middle) · 3 Sea shore (right).
+   seaScene(n)                 → the design printed on Part n's tiles (square crop)
+   seaScene(n, {wall:true})    → one box of Part n laid on a wall
+   seaScene(0, {focus:n})      → the full scene with Part n lit and the other parts dimmed ("where it sits")
+   seaScene(0, {labels:true})  → the full scene with cut lines and part numbers
+   seaScene(0, {coin:true})    → the small square image of the whole scene
+   seaScene(0, {strip:true})   → the full scene as a wide 3 : 1 banner */
+function seaArt({ focus = 0, grout = false, labels = false } = {}) {
+  const wave = 'q25 -12 50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0';
+  const W = (x, y) => `<path d="M${x} ${y} ${wave}" fill="none" stroke="#E8F6FA" stroke-width="3" stroke-linecap="round" opacity=".85"/>`;
+  const fish = (x, y, s, c, flip = false, eye = true) => `<g transform="translate(${x} ${y}) scale(${flip ? -s : s} ${s})"><ellipse rx="26" ry="14" fill="${c}"/><path d="M23 0 L42 -14 L42 14 Z" fill="${c}"/>${eye ? '<circle cx="-14" cy="-3" r="3" fill="#15211F"/>' : ''}</g>`;
+  const bub = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}" fill="none" stroke="#D9F1F7" stroke-width="1.8"/>`;
+  const line = (d, c, w) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/>`;
+  const grad = (id, a, b) => `<linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>`;
+  return `<defs>${grad('sky', '#9FD3E8', '#EAF6F8')}${grad('sea', '#3A9CBC', '#1B5E80')}${grad('deep', '#1F7396', '#0D3249')}${grad('sand', '#F3DDB0', '#DDB97C')}
+    <pattern id="grout" width="50" height="50" patternUnits="userSpaceOnUse"><path d="M50 0 L50 50 L0 50" fill="none" stroke="#fff" stroke-width="1.6" opacity=".5"/></pattern></defs>
+    <rect width="900" height="96" fill="url(#sky)"/><rect y="92" width="900" height="208" fill="url(#sea)"/>
+    <circle cx="64" cy="50" r="24" fill="#F7C873"/><ellipse cx="200" cy="40" rx="34" ry="11" fill="#fff" opacity=".9"/><ellipse cx="232" cy="31" rx="22" ry="9" fill="#fff" opacity=".9"/>
+    ${line('M112 66 q8 -8 16 0 q8 -8 16 0', '#22302D', 2.5)}${line('M246 72 q6 -6 12 0 q6 -6 12 0', '#22302D', 2.5)}
+    <line x1="182" y1="44" x2="182" y2="98" stroke="#5A3A22" stroke-width="3"/><path d="M185 48 L185 94 L214 94 Z" fill="#fff"/><path d="M179 56 L179 94 L156 94 Z" fill="#F3E1D0"/><path d="M148 97 L216 97 L205 112 L159 112 Z" fill="#8A4B2A"/>
+    ${W(-20, 135)}${W(-40, 180)}${W(-20, 225)}${W(-40, 270)}
+    <rect x="300" y="104" width="300" height="196" fill="url(#deep)"/><path d="M300 282 Q450 266 600 280 L600 300 L300 300 Z" fill="url(#sand)"/>
+    ${line('M318 300 C330 270,308 250,322 216', '#3E9B6E', 6)}${line('M336 300 C346 276,326 256,340 236', '#2F7F59', 5)}${line('M578 300 C566 268,590 244,576 206', '#3E9B6E', 6)}${line('M592 300 C602 276,584 256,596 240', '#2F7F59', 5)}
+    ${fish(392, 170, 1.05, '#F08A4B')}${fish(500, 222, .92, '#F4C542', true)}${fish(528, 146, .8, '#E76F6F')}${fish(408, 244, .45, '#9AD3E6', false, false)}${fish(432, 256, .45, '#9AD3E6', false, false)}${fish(400, 266, .4, '#9AD3E6', false, false)}
+    ${bub(362, 140, 5)}${bub(368, 122, 3.5)}${bub(470, 166, 4)}${bub(474, 150, 2.5)}${bub(560, 196, 5)}${bub(566, 178, 3)}
+    <path d="M600 135 q25 -12 50 0 t50 0 t50 0 t50 0 t50 0 t50 0 M600 180 q25 -12 50 0 t50 0 t50 0 t50 0" fill="none" stroke="#E8F6FA" stroke-width="3" stroke-linecap="round" opacity=".85"/>
+    <path d="M600 300 L600 262 Q680 232 750 192 Q820 152 900 140 L900 300 Z" fill="url(#sand)"/>${line('M600 258 Q680 228 750 188 Q820 148 900 136', '#fff', 5)}
+    ${line('M864 152 C860 122,848 96,838 66', '#8A5A35', 8)}${['M838 66 C820 52,800 54,784 68', 'M838 66 C850 46,872 44,890 56', 'M838 66 C826 40,832 26,848 16', 'M838 66 C858 64,876 78,884 96', 'M838 66 C818 70,804 86,798 104'].map(d => line(d, '#2F8A57', 7)).join('')}
+    <circle cx="834" cy="72" r="5" fill="#6B4426"/><circle cx="844" cy="74" r="5" fill="#6B4426"/>
+    <polygon transform="translate(706 264)" points="0,-18 4.7,-6.5 17.1,-5.6 7.6,2.5 10.6,14.6 0,8 -10.6,14.6 -7.6,2.5 -17.1,-5.6 -4.7,-6.5" fill="#E8875B"/>
+    <path d="M782 262 A20 20 0 0 1 822 262 Z" fill="#F6E6D6"/>${line('M802 262 L802 244 M802 262 L790 249 M802 262 L814 249', '#D2AE8A', 2)}<ellipse cx="862" cy="282" rx="11" ry="6" fill="#F1C9B5"/>
+    ${grout ? '<rect width="900" height="300" fill="url(#grout)"/>' : ''}
+    ${focus ? [1, 2, 3].map(n => n === focus ? `<rect x="${(n - 1) * 300 + 4}" y="4" width="292" height="292" fill="none" stroke="#fff" stroke-width="7"/>` : `<rect x="${(n - 1) * 300}" width="300" height="300" fill="#0B1F24" opacity=".6"/>`).join('') : ''}
+    ${labels ? '<path d="M300 0 V300 M600 0 V300" stroke="#fff" stroke-width="2.5" stroke-dasharray="8 7"/>' + [1, 2, 3].map(n => `<circle cx="${n * 300 - 150}" cy="30" r="17" fill="#fff"/><text x="${n * 300 - 150}" y="37" text-anchor="middle" font-family="Manrope,system-ui,sans-serif" font-weight="800" font-size="19" fill="#15211F">${n}</text>`).join('') : ''}`;
+}
+function seaScene(view = 0, o = {}) {
+  const art = seaArt(o), vb = view ? `${(view - 1) * 300} 0 300 300` : '0 0 900 300';
+  if (o.strip) return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="900" height="300" viewBox="0 0 900 300">${art}</svg>`);
+  const scene = (x, y, w, h) => `<svg x="${x}" y="${y}" width="${w}" height="${h}" viewBox="${vb}" preserveAspectRatio="xMidYMid slice">${art}</svg>`;
+  let body;
+  if (o.coin) body = `<rect width="600" height="600" fill="#CFE3E4"/>${scene(0, 200, 600, 200)}`;
+  else if (view && !o.wall) body = scene(0, 0, 600, 600);
+  else {
+    const [x, y, w, h] = view ? [150, 110, 300, 300] : [30, 190, 540, 180];
+    body = `<rect width="600" height="600" fill="#E9E2D3"/><rect y="470" width="600" height="130" fill="#D8C9AE"/><rect y="466" width="600" height="6" fill="#C8B79A"/><rect x="${x - 6}" y="${y + 8}" width="${w + 12}" height="${h + 6}" fill="#000" opacity=".08"/>${scene(x, y, w, h)}`;
+  }
+  return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600" viewBox="0 0 600 600">${body}</svg>`);
+}
+
+const U = (id, w = 900) =>`https://images.unsplash.com/photo-${id}?w=${w}&q=75&auto=format&fit=crop`;
 
 /* =====================================================================
    DATA — shaped like the schema
@@ -198,9 +248,44 @@ const PRODUCTS = [
     cats: [3, 12, 2, 10, 4], primary: 12, tags: ['premium', 'imported', 'New arrival'], img: stone({ base: '#f5f1e8', vein: '#9b9a95', tint: '#e5dfd2', seed: 5, gold: '#b8924a' }),
     short_description: 'White with warm gold veins. First lot lands next month.',
     pricing: { price: 980, compare_at_price: 1350, unit: 'sq ft' }, attrs: { stone_type: 'Marble', origin: 'Italy', finish: 'Polished', thickness: '20 mm' },
-    options: [], variants: [], rating: 0, reviews: 0, stock: null, room: U('1556911220-bff31c812dba', 900), gallery: [] }
+    options: [], variants: [], rating: 0, reviews: 0, stock: null, room: U('1556911220-bff31c812dba', 900), gallery: [] },
+  // Scenario set parts (Option B): each box is its OWN product — own SKU, price and stock row.
+  // SCENARIO_SETS below groups them into one picture. Sample prices.
+  ...[[1, 'Sea', 'left', 'Open sea, rolling waves and a sailing boat.', 'in'],
+      [2, 'Fishes', 'middle', 'Underwater life — fish, seaweed and bubbles.', 'in'],
+      [3, 'Sea shore', 'right', 'Sandy shore with shells, a starfish and a palm tree.', 'low']].map(([n, design, pos, line, stock]) => ({
+    id: 19 + n, slug: `sea-scenario-part-${n}`, sku: `MS-SC-SEA-${n}`, name: `Sea Scenario · Part ${n} — ${design}`, brand: 1, status: 'active', show_price: 1, is_enquiry_only: 0,
+    cats: [2, 10, 8], primary: 10, tags: ['New arrival', 'Low maintenance'], scenario_part: n, scenario_pos: pos,
+    short_description: `${line} The ${pos} box of the 3-part Sea scenario — buy it alone or with the other two.`,
+    description: `Part ${n} of the Sea scenario wall tiles. ${line} Each box carries only this part's design. Lay Part 1, Part 2 and Part 3 side by side and they join into one continuous sea picture.`,
+    pricing: { price: 1450, compare_at_price: null, unit: 'box', pack_qty: 9.69, pack_unit: 'sq ft' },
+    attrs: { stone_type: 'Ceramic wall tile', origin: 'Morbi, Gujarat', pattern: `Scenario · Part ${n} of 3 (${pos})`, finish: 'Glossy', slab_size: '300 × 300', application: 'Bathroom & feature walls' },
+    options: [], variants: [], rating: 0, reviews: 0, stock,
+    img: seaScene(n, { grout: true }),                 // media_links (product) role = cover — this part's design
+    swatch: seaScene(n),                               // role = swatch — the part’s square in the picker
+    where: seaScene(0, { focus: n }),                  // generated view: full scene with this part lit
+    room: seaScene(n, { wall: true, grout: true }),    // role = room — one box on a wall
+    gallery: []
+  }))
 ];
 PRODUCTS.forEach(p => { p.img = p.img || colourStone(p.colour); p.description = p.description || p.short_description; });
+
+/* product_sets + product_set_items (Option B): a scenario sold as separate boxes.
+   The set only GROUPS the part products. It owns the shared full-scene images (role cover / gallery),
+   the small square image (role scenario) and an optional set price. Cart, orders, stock and invoices
+   still see three ordinary product lines; a full-set purchase adds all three plus a set discount. */
+const SCENARIO_SETS = [
+  { id: 1, slug: 'sea-scenario', name: 'Sea Scenario Wall Tiles', status: 'active', set_price: 3990,
+    description: 'Three boxes, three designs. Lay Part 1, Part 2 and Part 3 side by side and they join into one sea picture.',
+    scenario: seaScene(0, { coin: true }),                                   // media_links role = scenario (small square)
+    gallery: [seaScene(0, { labels: true, grout: true }), seaScene(0)],      // role = cover, gallery
+    banner: seaScene(0, { strip: true, labels: true, grout: true }),         // role = banner (wide strip in "how it works")
+    items: [{ product: 20, part_label: 'Part 1 · Sea', sort: 1 }, { product: 21, part_label: 'Part 2 · Fishes', sort: 2 }, { product: 22, part_label: 'Part 3 · Sea shore', sort: 3 }] }
+];
+const setOf = p => SCENARIO_SETS.find(s => s.items.some(i => i.product === p.id)) || null;
+const setParts = s => s.items.slice().sort((a, b) => a.sort - b.sort).map(i => ({ ...i, p: PRODUCTS.find(x => x.id === i.product) }));
+const setSum = s => setParts(s).reduce((t, i) => t + i.p.pricing.price, 0);           // the three parts bought separately
+const setBuyable = s => setParts(s).every(i => i.p.status === 'active' && i.p.stock !== 'out');
 
 const REVIEWS = [ // product_reviews WHERE status = 'published'
   { product: 'statuario-white', customer_name: 'Ritika S.', city: 'Bankura', application: 'Living room floor', rating: 5, title: 'Exactly the white I wanted', body: 'Laid 900 sq ft across living and dining. Slab-to-slab match was very close — that was my biggest worry.', response: 'Thank you Ritika! Enjoy the new floor.', date: '12 Nov 2026' },
