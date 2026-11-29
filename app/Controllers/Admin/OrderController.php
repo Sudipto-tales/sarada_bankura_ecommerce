@@ -31,9 +31,19 @@ class OrderController
             'payment' => (string) $request->query('payment', ''),
             'channel' => (string) $request->query('channel', ''),
             'q' => trim((string) $request->query('q', '')),
+            'delivery' => (string) $request->query('delivery', ''),   // delivery boy id | failed
         ];
         $where = ['1 = 1'];
         $bind = [];
+        // Delivery boys (docs/delivery.md): orders given to one boy, or out with a failed try.
+        if (ctype_digit($f['delivery']) && (int) $f['delivery'] > 0) {
+            $where[] = 'EXISTS (SELECT 1 FROM order_deliveries d WHERE d.order_id = o.id AND d.assigned_to = ?)';
+            $bind[] = (int) $f['delivery'];
+        } elseif ($f['delivery'] === 'failed') {
+            $where[] = "o.order_status = 'dispatched' AND EXISTS (SELECT 1 FROM order_deliveries d WHERE d.order_id = o.id AND d.attempts > 0)";
+        } else {
+            $f['delivery'] = '';
+        }
         if (isset(Orders::STATUSES[$f['status']])) {
             $where[] = 'o.order_status = ?';
             $bind[] = $f['status'];
@@ -94,6 +104,7 @@ class OrderController
             'payAccounts' => Accounts::all(true),
             'rows' => $rows, 'warn' => $warn, 'filters' => $f, 'counts' => $counts, 'kpi' => $kpi,
             'page' => $page, 'pages' => $pages, 'total' => $total,
+            'deliveryStaff' => DeliveryService::deliveryStaff(),
         ]);
     }
 
@@ -144,6 +155,7 @@ class OrderController
             'deliveryStaff' => DeliveryService::deliveryStaff(),
             'deliveryHelpers' => DeliveryService::helpers($oid),
             'deliveryAttempts' => DeliveryService::attemptsFor($oid),
+            'deliveryWa' => session()->get('delivery_wa'),
             'deliveryToday' => DeliveryService::today(),
             'invoice' => DocumentService::invoiceFor($oid),
             'slip' => DB::selectOne("SELECT * FROM order_invoices WHERE order_id = ? AND document_type = 'packing_slip'", [$oid]),
@@ -180,6 +192,9 @@ class OrderController
             session()->flash('error', $e->getMessage());
 
             return redirect($this->back($request, $oid));
+        }
+        if ($to === 'dispatched') {
+            $this->flashDeliveryWa($oid);
         }
         $num = (string) DB::table('orders')->where('id', $oid)->value('order_number');
         $msg = [
@@ -242,6 +257,7 @@ class OrderController
         try {
             DeliveryService::reassign((int) $id, $request->input(), Guard::id());
             session()->flash('success', 'Delivery updated.');
+            $this->flashDeliveryWa((int) $id);
         } catch (OrderException $e) {
             session()->flash('error', $e->getMessage());
         }
@@ -304,6 +320,15 @@ class OrderController
     }
 
     /* ---------------------------------------------------------------- */
+
+    /** After dispatch / reassign to our delivery boy: a one-tap WhatsApp to tell him. */
+    private function flashDeliveryWa(int $oid): void
+    {
+        $m = DeliveryService::assignMessage($oid, self::absolute((string) route('admin.delivery')));
+        if ($m !== null) {
+            session()->flash('delivery_wa', $m);
+        }
+    }
 
     public static function absolute(string $path): string
     {

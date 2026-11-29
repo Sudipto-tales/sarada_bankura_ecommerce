@@ -170,6 +170,10 @@ include __DIR__ . '/../partials/header.php';
       </div>
     </section>
 
+    <?php if (!empty($deliveryWa['url'])): ?>
+    <div class="notice" style="display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap"><span><b>Tell <?= e((string) $deliveryWa['name']) ?></b> — the order is on his delivery list now.</span>
+      <a class="btn gold" target="_blank" rel="noopener" href="<?= e((string) $deliveryWa['url']) ?>"><i data-lucide="message-circle" style="width:16px"></i>Send on WhatsApp</a></div>
+    <?php endif; ?>
     <?php if ($delivery): ?>
     <section class="card">
       <div class="card-h"><div><div class="eyebrow">Delivery</div><h3><?= $delivery['delivery_date'] ? 'Delivered ' . $when($delivery['delivery_date']) : 'Out for delivery' ?></h3></div>

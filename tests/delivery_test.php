@@ -324,4 +324,36 @@ return function (Assert $assert): void {
     $h = $router->dispatch(new Request('GET', '/admin/orders/' . $o7, [], [], [], ['REMOTE_ADDR' => '10.0.9.1'], [], null))->getContent();
     $assert->that('office: order shows “at the door by Raju”', str_contains($h, 'at the door by Raju'));
     $fresh();
+
+    // ================= PR 4: notifications + filters =================
+    $fresh();
+    Guard::attempt('9830000001', 'pass-9830000001');
+    $list = static function (string $q) use ($router): string {
+        parse_str($q, $qq);
+        return $router->dispatch(new Request('GET', '/admin/orders', $qq, [], [], ['REMOTE_ADDR' => '10.0.9.1'], [], null))->getContent();
+    };
+    $numOf = static fn(int $id): string => (string) DB::table('orders')->where('id', $id)->value('order_number');
+    $h = $list('delivery=' . $bapi);
+    $assert->that('filter: by delivery boy', str_contains($h, e($numOf($o1))) && !str_contains($h, e($numOf($o6))));
+    $h = $list('delivery=failed');
+    $assert->that('filter: failed delivery = out with a failed try', str_contains($h, e($numOf($o2))) && !str_contains($h, e($numOf($o1))) && !str_contains($h, e($numOf($o6))));
+    $assert->that('filter: dropdown offered', str_contains($list(''), 'Failed delivery') && str_contains($list(''), 'Delivery boy: Raju'));
+    $assert->equals('notify: failed type has a label', 'Couldn’t deliver', \App\Services\NotificationService::TYPES['delivery.failed'][0]);
+
+    $wa = Delivery::assignMessage($o1, 'https://shop.test/admin/delivery');
+    $assert->that('wa: message to the lead with order + link', $wa !== null && $wa['name'] === 'Bapi' && str_starts_with($wa['url'], 'https://wa.me/919830000003?text=')
+        && str_contains(rawurldecode($wa['url']), $numOf($o1)) && str_contains(rawurldecode($wa['url']), 'https://shop.test/admin/delivery'));
+    $assert->equals('wa: courier order → none', null, Delivery::assignMessage($o3, 'x'));
+    $o10 = $mkOrder('9830010101');
+    $router->dispatch(new Request('POST', '/admin/orders/' . $o10 . '/status', [], ['to' => 'dispatched', 'delivery_mode' => 'own', 'delivery_lead' => $raju], [], ['REMOTE_ADDR' => '10.0.9.1'], [], null));
+    $assert->that('wa: dispatch flashes the WhatsApp button', str_contains($router->dispatch(new Request('GET', '/admin/orders/' . $o10, [], [], [], ['REMOTE_ADDR' => '10.0.9.1'], [], null))->getContent(), 'Tell Raju'));
+
+    // "New" badge on his screen
+    $fresh();
+    Guard::attempt('9830000002', 'pass-9830000002');
+    session()->put('delivery_seen_' . $raju, date('Y-m-d H:i:s', time() - 60));
+    $h = $get()->getContent();
+    $assert->that('new: freshly assigned order flagged', str_contains($h, 'new order') && str_contains($h, '>New</span>'));
+    $assert->that('new: gone after he has looked', !str_contains($get()->getContent(), '>New</span>'));
+    $fresh();
 };

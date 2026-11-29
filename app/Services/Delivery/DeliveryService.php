@@ -176,7 +176,7 @@ final class DeliveryService
     {
         $today ??= self::today();
         $rows = DB::select("SELECT o.id, o.order_number, o.customer_name, o.customer_phone, o.shipping_address, o.notes, o.due_amount,
-                d.assigned_to, d.planned_date, d.attempts
+                d.assigned_to, d.assigned_at, d.planned_date, d.attempts
             FROM orders o JOIN order_deliveries d ON d.order_id = o.id
             WHERE o.order_status = 'dispatched' AND d.planned_date IS NOT NULL AND d.planned_date <= ?
               AND (d.assigned_to = ? OR EXISTS (SELECT 1 FROM delivery_helpers h WHERE h.order_id = o.id AND h.admin_user_id = ?))
@@ -212,6 +212,7 @@ final class DeliveryService
                 'late' => (string) $r['planned_date'] < $today,
                 'planned' => (string) $r['planned_date'],
                 'is_lead' => (int) $r['assigned_to'] === $userId,
+                'assigned_at' => (string) ($r['assigned_at'] ?? ''),
                 'items' => $items[$id] ?? [],
             ];
         }
@@ -327,7 +328,7 @@ final class DeliveryService
         });
         \App\Services\NotificationService::notify('delivery.failed', 'Couldn’t deliver ' . $o['order_number'],
             $name . ': ' . self::FAIL_REASONS[$reason] . ($note ? ' — ' . $note : '') . '. Set a new date or reassign.',
-            route('admin.orders.show', ['id' => $orderId]), 'warning');
+            route('admin.orders.show', ['id' => $orderId]), 'warning', ['order_id' => $orderId, 'reason' => $reason]);
 
         return $id;
     }
@@ -371,5 +372,28 @@ final class DeliveryService
             'reason_label' => $r['reason'] !== null ? (self::FAIL_REASONS[$r['reason']] ?? (string) $r['reason']) : null,
             'photos' => $photos[(int) $r['id']] ?? [],
         ], $rows);
+    }
+
+    /**
+     * WhatsApp hand-off to the lead after dispatch / reassign (staff aren't on the WhatsApp API; the
+     * office taps the wa.me link). Null when the order has no delivery boy or he has no mobile.
+     *
+     * @return array{name:string, url:string}|null
+     */
+    public static function assignMessage(int $orderId, string $screenUrl): ?array
+    {
+        $r = DB::selectOne('SELECT o.order_number, o.customer_name, o.shipping_address, d.planned_date, u.name, u.phone
+            FROM orders o JOIN order_deliveries d ON d.order_id = o.id JOIN admin_users u ON u.id = d.assigned_to WHERE o.id = ?', [$orderId]);
+        $phone = preg_replace('/\D+/', '', (string) ($r['phone'] ?? '')) ?? '';
+        if ($r === null || strlen($phone) < 10) {
+            return null;
+        }
+        $a = OrderService::address($r['shipping_address']);
+        $place = (string) (($a['area'] ?? '') ?: ($a['city'] ?? ''));
+        $day = $r['planned_date'] === self::today() ? 'today' : date('j M', (int) strtotime((string) $r['planned_date']));
+        $text = 'Namaskar ' . strtok((string) $r['name'], ' ') . ', new delivery for ' . $day . ': ' . $r['order_number'] . ' · ' . $r['customer_name']
+            . ($place !== '' ? ' · ' . $place : '') . '. Open your list: ' . $screenUrl;
+
+        return ['name' => (string) $r['name'], 'url' => 'https://wa.me/' . (strlen($phone) === 10 ? '91' . $phone : $phone) . '?text=' . rawurlencode($text)];
     }
 }
