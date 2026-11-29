@@ -156,6 +156,20 @@ final class Checkout
         }
 
         $rate = Cart::taxRate();
+        // Scenario sets: the discount for complete sets goes on the order; every part line keeps its set.
+        $groups = ScenarioSet::groups($lines);
+        $setOf = [];
+        foreach ($groups as $g) {
+            foreach ($g['line_ids'] as $lid) {
+                $setOf[$lid] ??= $g;
+            }
+        }
+        $rank = array_flip(array_keys($groups));
+        usort($ok, fn ($a, $b) => [isset($setOf[$a['line_id']]) ? $rank[$setOf[$a['line_id']]['set_id']] : PHP_INT_MAX, $a['line_id']]
+            <=> [isset($setOf[$b['line_id']]) ? $rank[$setOf[$b['line_id']]['set_id']] : PHP_INT_MAX, $b['line_id']]); // a set's boxes sit together on the order
+        $setDiscount = round(array_sum(array_column($groups, 'discount')), 2);
+        $setNote = implode('; ', array_map(fn ($g) => 'Scenario set ' . $g['name'] . ' × ' . $g['complete'] . ' = −₹' . number_format($g['discount'], 2),
+            array_filter($groups, fn ($g) => $g['discount'] > 0)));
         $input = [
             'delivery' => 'ship',
             'shipping_address_id' => 'new',
@@ -166,12 +180,16 @@ final class Checkout
                 'variant_id' => (int) $l['variant_id'],
                 'quantity' => (float) $l['qty'],
                 'unit_price' => number_format((float) $l['price'], 2, '.', ''), // server price, frozen for the 6 minutes
-            ], $ok),
+            ] + (isset($setOf[$l['line_id']]) ? ['set_id' => $setOf[$l['line_id']]['set_id'], 'set_name' => $setOf[$l['line_id']]['name']] : []), $ok),
             'gst_enabled' => $rate > 0 ? 1 : 0,
             'gst_rate' => $rate > 0 ? $rate : null,
             'buyer_note' => $note !== '' ? $note : null,
             'channel_detail' => 'website',
         ];
+        if ($setDiscount > 0) { // the only discount a shop order can carry: complete scenario sets, worked out here
+            $input['discount_amount'] = number_format($setDiscount, 2, '.', '');
+            $input['internal_note'] = $setNote;
+        }
         if ($savedAddress !== null) {
             $input['shipping_address_id'] = (string) $savedAddress['id'];
             unset($input['new_shipping']);

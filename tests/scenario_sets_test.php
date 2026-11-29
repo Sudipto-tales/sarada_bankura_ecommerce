@@ -152,6 +152,33 @@ return function (Assert $assert): void {
     $assert->that('pdp: full set form posts to add-set', str_contains($html, (string) route('store.cart.add-set')) && str_contains($html, 'name="set_id" value="' . $sid . '"')
         && str_contains($html, 'Add full set to bag'));
 
+    // Checkout discount + order lines (PR 5). Bag now: 2 of each part (₹702 off).
+    $t = $Cart::totals($Cart::lines());
+    $assert->that('totals: set discount off before the total', $t['set_discount'] === 702.0 && $t['subtotal'] === 8700.0 && $t['total'] === round(8700 - 702 + $t['tax'], 2));
+    $form = ['name' => 'Ritika Sen', 'phone' => '98300 12345', 'pincode' => '722101', 'state' => 'west bengal', 'city' => 'Bankura',
+        'line1' => '12 Machantala Road', 'billing_same' => '1', 'terms' => '1', 'discount_amount' => 5000];
+    $in = \App\Services\Store\Checkout::buildOrderInput($form, $Cart::lines());
+    $assert->that('checkout: discount from the sets only, never the form', $in['discount_amount'] === '702.00' && str_contains($in['internal_note'], 'Sea Scenario × 2'));
+    $assert->that('checkout: every part line carries the set', count($in['items']) === 3 && array_unique(array_column($in['items'], 'set_id')) === [$sid]
+        && $in['items'][0]['set_name'] === 'Sea Scenario');
+    $stock0 = (float) Inv::stockFor($p1)['quantity'];
+    $oid = \App\Services\Order\OrderService::create($in);
+    $o = DB::selectOne('SELECT * FROM orders WHERE id = ?', [$oid]);
+    $its = DB::select('SELECT * FROM order_items WHERE order_id = ? ORDER BY sort', [$oid]);
+    $assert->that('order: discount stored, set on each line', (float) $o['discount_amount'] === 702.0 && (float) $o['subtotal'] === 8700.0
+        && array_unique(array_map('intval', array_column($its, 'set_id'))) === [$sid] && $its[2]['set_name'] === 'Sea Scenario');
+    foreach (['accepted', 'processing', 'packed', 'dispatched'] as $st) {
+        \App\Services\Order\OrderService::transition($oid, $st);
+    }
+    $assert->that('order: each part\'s stock goes down at dispatch', (float) Inv::stockFor($p1)['quantity'] === $stock0 - 2);
+    $doc = \App\Services\Order\DocumentService::invoiceFor($oid);
+    $inv = (string) view('documents.invoice', \App\Services\Order\DocumentService::viewData(DB::selectOne('SELECT * FROM orders WHERE id = ?', [$oid]), $doc) + ['public' => false, 'qrUrl' => 'x'])->getContent();
+    $assert->that('invoice: set name above its lines', str_contains($inv, 'Scenario set · Sea Scenario'));
+    $l1 = array_values(array_filter($Cart::lines(), fn($l) => $l['product_id'] === $p1))[0];
+    $Cart::remove($l1['line_id']);
+    $assert->that('totals: part removed → no discount', $Cart::totals($Cart::lines())['set_discount'] === 0.0
+        && !isset(\App\Services\Store\Checkout::buildOrderInput($form, $Cart::lines())['discount_amount']));
+
     Sets::delete($sid);
     $assert->that('delete: set and items gone, products stay', Sets::find($sid) === null && Sets::forProduct($p1) === null
         && DB::table('products')->where('id', $p1)->exists());

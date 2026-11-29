@@ -143,6 +143,7 @@ $stateSelect = static function (string $name, string $selected, string $id) use 
       </ul>
       <dl class="mt-6 pt-5 border-t border-ink/10 space-y-2.5 text-[14.5px]">
         <div class="flex justify-between"><dt class="text-ink-500">Subtotal</dt><dd><?= e(store_inr($totals['subtotal'])) ?></dd></div>
+        <?php if (($totals['set_discount'] ?? 0) > 0): ?><div class="flex justify-between text-teal"><dt>Scenario set discount</dt><dd class="font-semibold">−<?= e(store_inr($totals['set_discount'])) ?></dd></div><?php endif; ?>
         <div class="flex justify-between"><dt class="text-ink-500">Delivery</dt><dd class="text-teal font-semibold">Included</dd></div>
         <?php if ($rate > 0): ?>
         <div data-tax="cgst_sgst"<?= Docs::taxMode(['gst_rate' => $rate, 'place_of_supply' => $state ?: $home_state]) === 'cgst_sgst' ? '' : ' hidden' ?> class="space-y-2.5">

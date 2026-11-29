@@ -376,19 +376,24 @@ final class Cart
      * without one), so the bag never promises a total the order would not have.
      *
      * @param list<array<string,mixed>> $lines
-     * @return array{subtotal: float, savings: float, tax_rate: float, tax: float, total: float, advance: float, coverage: float, count: int, blocked: int}
+     * Complete scenario sets take the set discount off before GST (ScenarioSet::groups, docs/scenario-sets.md).
+     *
+     * @return array{subtotal: float, savings: float, set_discount: float, tax_rate: float, tax: float, total: float, advance: float, coverage: float, count: int, blocked: int}
      */
     public static function totals(array $lines): array
     {
         $ok = array_filter($lines, fn ($l) => $l['line_ok']);
         $subtotal = round(array_sum(array_column($ok, 'line_total')), 2);
+        $setDiscount = min($subtotal, round(array_sum(array_column(ScenarioSet::groups($lines), 'discount')), 2));
+        $taxable = round($subtotal - $setDiscount, 2);
         $rate = self::taxRate();
-        $tax = $rate > 0 ? round($subtotal * $rate / 100, 2) : 0.0;
-        $total = round($subtotal + $tax, 2);
+        $tax = $rate > 0 ? round($taxable * $rate / 100, 2) : 0.0;
+        $total = round($taxable + $tax, 2);
 
         return [
             'subtotal' => $subtotal,
             'savings' => round(array_sum(array_column($ok, 'savings')), 2),
+            'set_discount' => $setDiscount,
             'tax_rate' => $rate,
             'tax' => $tax,
             'total' => $total,

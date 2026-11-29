@@ -133,7 +133,8 @@ include __DIR__ . '/../partials/header.php';
         <table class="data ord-items">
           <thead><tr><th>Product</th><th class="r">Qty</th><th class="r">Rate</th><th class="r">Discount</th><th class="r">Amount</th></tr></thead>
           <tbody>
-          <?php foreach ($items as $it): ?>
+          <?php $prevSet = null; foreach ($items as $it): $setName = (string) ($it['set_name'] ?? ''); ?>
+            <?php if ($setName !== '' && $setName !== $prevSet): ?><tr><td colspan="5"><span class="flex items-center gap-2 text-sm"><i data-lucide="layout-panel-left" style="width:15px"></i><b>Scenario set · <?= e($setName) ?></b><?php if ((int) ($it['set_id'] ?? 0) > 0): ?><a class="muted text-xs" href="<?= route('admin.sets.edit', ['id' => (int) $it['set_id']]) ?>">open set</a><?php endif; ?></span></td></tr><?php endif; $prevSet = $setName; ?>
             <tr>
               <td><a class="flex items-center gap-3" href="<?= route('admin.products.show', ['id' => $it['product_id']]) ?>"><span class="ord-thumb"><?php if ($it['cover']): ?><img src="<?= e(base_url((string) $it['cover'])) ?>" alt=""><?php else: ?><i data-lucide="gem"></i><?php endif; ?></span>
                 <span><b><?= e((string) $it['product_name']) ?></b><small class="block muted text-xs"><?= e(implode(' · ', array_filter([$it['variant_name'], $it['sku'], !empty($it['pack_note']) ? '(' . $it['pack_note'] . ')' : null]))) ?></small></span></a></td>
