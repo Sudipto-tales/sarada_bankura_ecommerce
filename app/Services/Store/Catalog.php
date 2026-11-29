@@ -205,7 +205,7 @@ final class Catalog
         $in = implode(',', array_fill(0, count($ids), '?'));
 
         $pricing = [];
-        foreach (DB::select("SELECT product_id, price, compare_at_price, unit, pack_qty, pack_unit FROM product_pricing
+        foreach (DB::select("SELECT product_id, price, compare_at_price, unit, pack_qty, pack_unit, pieces_per_box, piece_area FROM product_pricing
                              WHERE product_id IN ($in) ORDER BY id", $ids) as $r) {
             $pricing[(int) $r['product_id']] ??= $r;
         }
@@ -414,6 +414,7 @@ final class Catalog
             'unit' => $unit,
             'pack_qty' => $packQty,
             'pack_unit' => $pricing['pack_unit'] ?? null,
+            'pieces_per_box' => isset($pricing['pieces_per_box']) && (int) $pricing['pieces_per_box'] > 0 ? (int) $pricing['pieces_per_box'] : null,
             'variants' => count($variants),
             'default_variant_id' => $defaultVariant ? (int) $defaultVariant['id'] : 0,
             'option_groups' => array_values(array_unique($groups)),

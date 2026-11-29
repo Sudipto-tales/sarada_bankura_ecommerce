@@ -44,6 +44,13 @@ return function (Assert $assert): void {
     $assert->equals('label', '4 pcs × 3.875 sq ft = 15.50 sq ft', Box::label(4, 3.875, 15.5));
     $assert->equals('label without pieces', null, Box::label(null, 3.875, 15.5));
 
+    // --- pick: variant's own pieces, else the product's unless the variant has its own box
+    $prod = ['pieces_per_box' => 4, 'piece_area' => 3.875];
+    $assert->equals('pick: product', ['pieces_per_box' => 4, 'piece_area' => 3.875], Box::pick(null, $prod));
+    $assert->equals('pick: variant inherits', ['pieces_per_box' => 4, 'piece_area' => 3.875], Box::pick(['pack_qty' => null], $prod));
+    $assert->equals('pick: variant own', ['pieces_per_box' => 6, 'piece_area' => 2.5833], Box::pick(['pieces_per_box' => '6', 'piece_area' => '2.5833', 'pack_qty' => 15.5], $prod));
+    $assert->equals('pick: variant own box, no pieces', ['pieces_per_box' => null, 'piece_area' => null], Box::pick(['pack_qty' => '21.53'], $prod));
+
     // --- migration adds nullable columns to pricing and variants
     foreach (['product_pricing', 'product_variants'] as $table) {
         Schema::create($table, function (Blueprint $t): void {
