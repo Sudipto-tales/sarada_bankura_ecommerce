@@ -91,6 +91,35 @@ return function (Assert $assert): void {
     $assert->that('product form: no set box for a product outside a set', str_contains($html, 'name="swatch"') && !str_contains($html, 'Open set'));
     \App\Services\Media\MediaService::detachAll('product', $p2);
 
+    // Storefront product page (PR 3).
+    Sets::save($sid, ['name' => 'Sea Scenario', 'status' => 'active', 'set_price' => '3999', 'description' => 'Three boxes, one sea.'], $three);
+    Inv::adjustTo($p2, 10, 'count');
+    $page = static function (string $slug, array $q = []): string {
+        $req = new \Vayu\Http\Request('GET', '/product/' . $slug, $q, [], [], ['REMOTE_ADDR' => '10.0.6.1'], [], null);
+
+        return (string) (new \App\Controllers\Store\ProductController())->show($req, $slug)->getContent();
+    };
+    $d = \App\Services\Store\ProductPage::load('sea-scenario-part-2');
+    $assert->that('pdp: part loads its set', $d['set']['part_no'] === 2 && $d['set']['part_count'] === 3 && !$d['set']['mode']
+        && $d['set']['sum'] === 4350.0 && $d['set']['save'] === 351.0 && $d['set']['buyable']);
+    $assert->that('pdp: ?set=1 switches mode', \App\Services\Store\ProductPage::load('sea-scenario-part-2', null, true)['set']['mode'] === true);
+    $assert->that('pdp: product outside a set has no set', \App\Services\Store\ProductPage::load('sea-scenario-part-4')['set'] === null);
+    $html = $page('sea-scenario-part-2');
+    $assert->that('pdp html: header, 4 squares, upsell, how card', str_contains($html, 'Scenario set · 3 parts') && str_contains($html, 'part 2 of 3')
+        && substr_count($html, 'rounded-2xl overflow-hidden bg-teal-100') === 4 && str_contains($html, 'Want the whole scene?')
+        && str_contains($html, 'How this scenario set works') && str_contains($html, 'Add Part 2 to bag'));
+    $html = $page('sea-scenario-part-2', ['set' => '1']);
+    $assert->that('pdp html: full set mode', str_contains($html, 'What you get in one set') && str_contains($html, '/ set of 3 boxes')
+        && str_contains($html, 'Save ₹351') && !str_contains($html, 'Want the whole scene?'));
+    Inv::adjustTo($p2, 0, 'count');
+    $html = $page('sea-scenario-part-1');
+    $assert->that('pdp html: Part 2 out → set unavailable, Part 1 still buyable', str_contains($html, 'Unavailable') && str_contains($html, 'Fishes is out of stock')
+        && str_contains($html, 'Add Part 1 to bag'));
+    $html = $page('sea-scenario-part-2');
+    $assert->that('pdp html: out part shows notify, no add', str_contains($html, 'Part 2 is out of stock right now') && !str_contains($html, 'Add Part 2 to bag'));
+    Sets::save($sid, ['name' => 'Sea Scenario', 'status' => 'draft'], $three);
+    $assert->that('pdp: draft set is hidden', \App\Services\Store\ProductPage::load('sea-scenario-part-2')['set'] === null);
+
     Sets::delete($sid);
     $assert->that('delete: set and items gone, products stay', Sets::find($sid) === null && Sets::forProduct($p1) === null
         && DB::table('products')->where('id', $p1)->exists());

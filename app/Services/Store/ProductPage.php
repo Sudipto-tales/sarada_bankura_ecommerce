@@ -22,7 +22,7 @@ final class ProductPage
     public const REVIEWS = 30;
 
     /** @return array<string,mixed>|null */
-    public static function load(string $slug, ?string $sku = null): ?array
+    public static function load(string $slug, ?string $sku = null, bool $setMode = false): ?array
     {
         $p = DB::selectOne('SELECT * FROM products WHERE slug = ? AND status IN ' . Catalog::LISTED, [mb_strtolower(trim($slug))]);
         if ($p === null) {
@@ -42,6 +42,11 @@ final class ProductPage
         $variants = self::variants($id, $pricing, $options['byVariant']);
         $selected = self::pick($variants, $sku);
         $gallery = self::gallery($id, $variants);
+        // Scenario set part (docs/scenario-sets.md): ?set=1 shows the full set on this part's page.
+        $set = ScenarioSet::forProduct($id, $setMode);
+        if ($set !== null) {
+            $gallery = ScenarioSet::gallery($set, $gallery);
+        }
 
         $specs = self::specs($id);
         $showPrice = $card['show_price'];
@@ -78,6 +83,7 @@ final class ProductPage
             'variants' => $variants,
             'selected' => $selected,
             'gallery' => $gallery,
+            'set' => $set,
             'specs' => $specs,
             'overrides' => self::overrides($specs, $options['groups'], $variants),
             'returns' => self::returns($id, $selected ? $selected['id'] : 0),
