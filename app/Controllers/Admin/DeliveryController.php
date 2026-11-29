@@ -5,6 +5,7 @@ namespace App\Controllers\Admin;
 use App\Services\AdminAccess\Guard;
 use App\Services\Delivery\DeliveryNotFound;
 use App\Services\Delivery\DeliveryService as Delivery;
+use App\Services\Delivery\DoorPayments;
 use App\Services\Order\OrderException;
 use Vayu\Exceptions\HttpException;
 use Vayu\Http\Request;
@@ -41,6 +42,9 @@ class DeliveryController
             'sheet' => $sheet,
             'reasons' => Delivery::FAIL_REASONS,
             'today' => Delivery::today(),
+            'taken' => DoorPayments::takenBy($uid, Delivery::today()),
+            'oldMoney' => (array) (session()->get('_old_money') ?? []),
+            'upiReady' => \App\Services\Payment\Accounts::defaultUpi() !== null,
         ])->header('Cache-Control', 'no-store, private');
     }
 
@@ -48,16 +52,30 @@ class DeliveryController
     {
         $uid = $this->uid();
         $oid = (int) $id;
-        $this->guardLead($oid, $uid);
+        $order = $this->guardLead($oid, $uid);
         try {
+            // Money first: a bad amount / UTR must not leave the order delivered with nothing recorded.
+            $money = DoorPayments::check($order, $request->input());
+            if ($money !== null && !Guard::can('delivery.collect')) {
+                throw new OrderException('You can’t take money on orders — ask the office.');
+            }
             $attempt = Delivery::markDelivered($oid, $uid, (string) $request->input('otp', ''), (string) $request->input('note', ''));
         } catch (OrderException $e) {
             session()->flash('error', $e->getMessage());
+            session()->flash('_old_money', ['collect' => (string) $request->input('collect', ''), 'amount' => (string) $request->input('amount', ''), 'utr' => (string) $request->input('utr', '')]);
 
             return redirect(route('admin.delivery') . '?deliver=' . $oid);
         }
-        $warn = $this->photos($request, $oid, $attempt, $uid);
-        session()->flash('success', 'Delivered ✓');
+        $warn = [];
+        if ($money !== null) {
+            try {
+                DoorPayments::record($oid, $uid, $money);
+            } catch (\Throwable $e) {
+                $warn[] = 'Delivered, but the money wasn’t saved (' . $e->getMessage() . '). Tell the office: ' . DoorPayments::METHODS[$money['method']] . ' ₹' . $money['amount'] . '.';
+            }
+        }
+        $warn = array_merge($warn, $this->photos($request, $oid, $attempt, $uid));
+        session()->flash('success', $money ? 'Delivered ✓ · ₹' . \App\Services\Order\Money::format($money['amount']) . ' ' . strtolower(DoorPayments::METHODS[$money['method']]) . ' recorded' : 'Delivered ✓');
         if ($warn) {
             session()->flash('warning', implode(' ', $warn));
         }
@@ -86,6 +104,21 @@ class DeliveryController
         return redirect(route('admin.delivery'));
     }
 
+    /** Office: Delivery boys list — each boy's deliveries and door money for an IST day. */
+    public function boys(Request $request): Response
+    {
+        if (!Guard::can('orders.view') || !Guard::can('payments.view')) {
+            throw new HttpException(403, 'You don’t have access to the delivery boys list.');
+        }
+        $date = (string) $request->query('date', '');
+        $d = \DateTimeImmutable::createFromFormat('!Y-m-d', $date);
+        if ($d === false || $d->format('Y-m-d') !== $date || $date > Delivery::today()) {
+            $date = Delivery::today();
+        }
+
+        return view('admin.delivery.boys', ['rows' => DoorPayments::dailySummary($date), 'date' => $date, 'today' => Delivery::today()]);
+    }
+
     /** photo1..photo3 (the framework parses one file per input name). @return list<string> warnings */
     private function photos(Request $request, int $orderId, int $attemptId, int $uid): array
     {
@@ -100,10 +133,10 @@ class DeliveryController
         return $warn;
     }
 
-    private function guardLead(int $orderId, int $uid): void
+    private function guardLead(int $orderId, int $uid): array
     {
         try {
-            Delivery::findFor($orderId, $uid, true);
+            return Delivery::findFor($orderId, $uid, true);
         } catch (DeliveryNotFound $e) {
             throw new HttpException(404, $e->getMessage());
         }

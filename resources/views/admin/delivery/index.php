@@ -126,6 +126,10 @@ $sheetOrder = $sheet['order'] ?? null;
       </div>
 
     <?php else: ?>
+      <?php $takenBy = []; foreach ($taken as $tp) { $takenBy[(int) $tp['order_id']][] = $tp; } $cashT = array_sum(array_map(fn($p) => $p['method'] === 'cash' ? (float) $p['amount'] : 0, $taken)); $upiT = array_sum(array_map(fn($p) => $p['method'] === 'upi' ? (float) $p['amount'] : 0, $taken)); ?>
+      <div class="dl-panel rounded-[22px] p-4 mt-2 flex items-center gap-3"><div class="w-10 h-10 rounded-xl bg-mint text-[#1f7a4d] grid place-items-center shrink-0"><i data-lucide="wallet" class="w-5 h-5"></i></div>
+        <div class="min-w-0 flex-1"><p class="text-[12px] text-muted">Received today</p><p class="font-extrabold text-[20px] leading-tight dl-num"><?= e($inr($cashT + $upiT)) ?></p></div>
+        <div class="text-right text-[12px] text-muted dl-num">Cash <?= e($inr($cashT)) ?><br>UPI <?= e($inr($upiT)) ?></div></div>
       <p class="text-[11px] font-extrabold tracking-[.08em] uppercase text-muted pt-2">Today · <?= count($done) ?></p>
       <?php if (!$done): ?><div class="dl-panel rounded-[22px] p-6 text-center text-[13.5px] text-muted">Nothing marked yet today.</div><?php endif; ?>
       <?php foreach ($done as $d): $ok = $d['outcome'] === 'delivered'; ?>
@@ -133,6 +137,9 @@ $sheetOrder = $sheet['order'] ?? null;
         <div class="flex items-start gap-3"><div class="w-10 h-10 rounded-xl <?= $ok ? 'bg-mint text-[#1f7a4d]' : 'bg-orange-50 text-[#a3401f]' ?> grid place-items-center shrink-0"><i data-lucide="<?= $ok ? 'circle-check' : 'circle-x' ?>" class="w-5 h-5"></i></div>
           <div class="min-w-0 flex-1"><p class="font-bold text-[15px] leading-tight"><?= e($d['name']) ?></p><p class="text-[12px] text-muted dl-num"><?= e($d['number']) ?> · <?= $d['items'] ?> item<?= $d['items'] === 1 ? '' : 's' ?></p>
             <p class="text-[12px] text-muted mt-1"><?= e(date('g:i a', (int) strtotime($d['at']))) ?> · <?= $ok ? 'Delivered with customer code' : 'Couldn’t deliver: ' . e((string) $d['reason']) ?></p></div></div>
+        <?php if ($ok): foreach ($takenBy[$d['id']] ?? [] as $tp): ?>
+        <div class="mt-3 rounded-xl px-3 py-2 text-[13px] flex items-center justify-between gap-2 bg-mint text-[#1f6a45]"><span><b class="dl-num"><?= e($inr((float) $tp['amount'])) ?></b> <?= $tp['method'] === 'upi' ? 'UPI · ' . e((string) $tp['reference']) : 'Cash' ?></span><span class="dl-badge bg-white/70">Paid</span></div>
+        <?php endforeach; endif; ?>
       </article>
       <?php endforeach; ?>
     <?php endif; ?>
@@ -153,9 +160,20 @@ $sheetOrder = $sheet['order'] ?? null;
     <p class="text-[12.5px] text-muted">We sent it to the customer when the order left the shop.</p>
     <input class="dl-field mt-3 dl-num text-center tracking-[.4em] font-extrabold" name="otp" inputmode="numeric" maxlength="7" autocomplete="one-time-code" placeholder="••••••" required data-otp-plain aria-label="Delivery code">
     <div class="mt-3 flex justify-between gap-1.5" data-otp-row hidden><?php for ($i = 0; $i < 6; $i++): ?><input class="dl-otp dl-num" inputmode="numeric" maxlength="1" aria-label="Digit <?= $i + 1 ?>" data-otp="<?= $i ?>"><?php endfor; ?></div>
-    <?php if ($o['due'] > 0): ?>
-    <div class="mt-5 rounded-2xl bg-amber-100 p-4"><p class="text-[14px] font-bold text-amber-900">Collect <?= e($inr($o['due'])) ?></p>
-      <p class="text-[12px] text-amber-900/80 mt-1">Take the money and tell the office how much you received.</p></div>
+    <?php if ($o['due'] > 0): $om = $oldMoney; $m = in_array($om['collect'] ?? '', ['cash', 'upi', 'none'], true) ? $om['collect'] : 'cash'; ?>
+    <div class="mt-5 rounded-2xl bg-amber-100 p-4" data-money>
+      <p class="text-[14px] font-bold text-amber-900">Collect <?= e($inr($o['due'])) ?></p>
+      <div class="mt-3 grid grid-cols-3 gap-2">
+        <?php foreach (['cash' => ['Cash', 'banknote'], 'upi' => ['UPI', 'smartphone'], 'none' => ['Not collected', 'circle-slash']] as $k => [$l, $ic]): if ($k === 'upi' && !$upiReady) continue; ?>
+        <label class="dl-pick"><input type="radio" name="collect" value="<?= $k ?>" class="sr-only" data-collect<?= $m === $k ? ' checked' : '' ?>><span class="dl-btn dl-btn-ghost !h-11 !text-[13px] !px-2 w-full"><i data-lucide="<?= $ic ?>"></i><?= $l ?></span></label>
+        <?php endforeach; ?>
+      </div>
+      <div data-amount-box<?= $m === 'none' ? ' hidden' : '' ?>>
+        <label class="block mt-3"><span class="text-[12px] text-amber-900/80">Amount received (up to <?= e($inr($o['due'])) ?>)</span><input class="dl-field mt-1 dl-num" name="amount" inputmode="decimal" value="<?= e((string) (($om['amount'] ?? '') !== '' ? $om['amount'] : rtrim(rtrim(number_format($o['due'], 2, '.', ''), '0'), '.'))) ?>"></label>
+        <label class="block mt-2" data-utr-box<?= $m === 'upi' ? '' : ' hidden' ?>><span class="text-[12px] text-amber-900/80">UPI reference (UTR), 12 digits</span><input class="dl-field mt-1 dl-num" name="utr" inputmode="numeric" maxlength="14" placeholder="e.g. 432188761290" value="<?= e((string) ($om['utr'] ?? '')) ?>"></label>
+      </div>
+      <p class="text-[12px] text-amber-900/80 mt-2">What you record here marks the order paid straight away. A mistake can only be fixed by the office.</p>
+    </div>
     <?php endif; ?>
     <?php for ($i = 1; $i <= Delivery::MAX_PHOTOS; $i++): ?>
     <label class="mt-<?= $i === 1 ? '5' : '2' ?> flex items-center gap-3 rounded-2xl bg-white border border-dashed border-line p-3 cursor-pointer" data-photo-slot="<?= $i ?>"<?= $i > 1 ? ' data-later' : '' ?>><i data-lucide="camera" class="w-5 h-5 text-muted"></i><span class="text-[14px] flex-1" data-photo-label><?= $i === 1 ? 'Photo of the unloaded goods' : 'Another photo' ?> <span class="text-muted">(optional)</span></span><input type="file" name="photo<?= $i ?>" accept="image/*" capture="environment" class="sr-only" data-photo></label>
@@ -209,6 +227,9 @@ lucide.createIcons();
       b.addEventListener('paste',function(e){var g=((e.clipboardData||window.clipboardData).getData('text').match(/\d/g)||[]).slice(0,6);if(g.length){e.preventDefault();d.forEach(function(x,j){x.value=g[j]||''});sync();}});
     });
     sync();setTimeout(function(){d[0].focus()},150);
+    var money=f.querySelector('[data-money]');
+    if(money){var paintM=function(){var c=money.querySelector('[data-collect]:checked'),v=c?c.value:'none';money.querySelector('[data-amount-box]').hidden=v==='none';money.querySelector('[data-utr-box]').hidden=v!=='upi';};
+      money.addEventListener('change',paintM);paintM();}
     [].slice.call(f.querySelectorAll('[data-later]')).forEach(function(l){l.hidden=true;});
   }
 

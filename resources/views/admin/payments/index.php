@@ -86,7 +86,7 @@ include __DIR__ . '/../partials/header.php';
           <td><?= $when($p['received_at'], 'j M Y, g:i a') ?></td>
           <td><b><?= e((string) $p['payment_number']) ?></b><?= $void ? '<small class="block text-xs ord-due">Voided · ' . e((string) $p['void_reason']) . '</small>' : '' ?></td>
           <td><?= $orderLink($p['order_id'], $p['order_number']) ?><small class="block muted text-xs"><?= e((string) $p['customer_name']) ?></small></td>
-          <td><?= e(PS::METHODS[$p['method']] ?? $p['method']) ?><small class="block muted text-xs"><?= $p['collected_via'] === 'window' ? 'Online window' : 'At the shop' ?><?= $p['account_name'] ? ' · ' . e((string) $p['account_name']) : '' ?></small></td>
+          <td><?= e(PS::METHODS[$p['method']] ?? $p['method']) ?><small class="block muted text-xs"><?= $p['collected_via'] === 'window' ? 'Online window' : ($p['collected_via'] === 'door' ? 'At the door · ' . e((string) ($p['collector_name'] ?? '—')) : 'At the shop') ?><?= $p['account_name'] ? ' · ' . e((string) $p['account_name']) : '' ?></small></td>
           <td class="text-xs"><?= e((string) ($p['reference'] ?: '—')) ?></td>
           <td class="r"><b><?= $inr($p['amount']) ?></b></td>
           <td class="r"><a class="iconbtn" title="Print receipt" target="_blank" rel="noopener" href="<?= route('admin.payments.receipt', ['id' => $p['id']]) ?>"><i data-lucide="printer"></i></a></td>

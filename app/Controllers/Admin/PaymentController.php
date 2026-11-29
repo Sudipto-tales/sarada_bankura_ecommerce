@@ -49,7 +49,7 @@ class PaymentController
             'verify' => ["SELECT a.*, o.order_number, o.grand_total, o.due_amount, o.paid_amount FROM payment_attempts a LEFT JOIN orders o ON o.id = a.order_id
                 WHERE a.status = 'submitted'" . ($q !== '' ? ' AND (LOWER(a.attempt_number) LIKE ? OR LOWER(COALESCE(o.order_number, \'\')) LIKE ? OR LOWER(COALESCE(a.payer_reference, \'\')) LIKE ? OR LOWER(COALESCE(a.payer_name, \'\')) LIKE ?)' : '') . '
                 ORDER BY a.submitted_at, a.id', $q !== '' ? [$like, $like, $like, $like] : []],
-            'received' => ["SELECT p.*, o.order_number, o.customer_name, pa.name AS account_name FROM payments p JOIN orders o ON o.id = p.order_id LEFT JOIN payment_accounts pa ON pa.id = p.payment_account_id"
+            'received' => ["SELECT p.*, o.order_number, o.customer_name, pa.name AS account_name, cu.name AS collector_name FROM payments p JOIN orders o ON o.id = p.order_id LEFT JOIN payment_accounts pa ON pa.id = p.payment_account_id LEFT JOIN admin_users cu ON cu.id = p.collected_by"
                 . ($q !== '' ? ' WHERE (LOWER(p.payment_number) LIKE ? OR LOWER(o.order_number) LIKE ? OR LOWER(COALESCE(p.reference, \'\')) LIKE ? OR LOWER(o.customer_name) LIKE ?)' : '') . '
                 ORDER BY p.received_at DESC, p.id DESC', $q !== '' ? [$like, $like, $like, $like] : []],
             'failed' => ["SELECT a.*, o.order_number FROM payment_attempts a LEFT JOIN orders o ON o.id = a.order_id WHERE a.status = 'expired'"

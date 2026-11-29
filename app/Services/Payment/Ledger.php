@@ -125,7 +125,8 @@ final class Ledger
     /**
      * Cash / cheque / bank / UPI received outside the window.
      *
-     * @param array<string,mixed> $in amount, method, payment_account_id, reference, received_at, notes
+     * @param array<string,mixed> $in amount, method, payment_account_id, reference, received_at, notes,
+     *                              collected_via (shop | door), collected_by (delivery boy; door only)
      */
     public static function record(int $orderId, array $in, ?int $by = null): array
     {
@@ -152,7 +153,9 @@ final class Ledger
         }
         $now = date('Y-m-d H:i:s');
 
-        $res = DB::transaction(static function () use ($order, $v, $method, $reference, $by, $now): array {
+        $door = ($in['collected_via'] ?? 'shop') === 'door';
+        $collectedBy = $door && !empty($in['collected_by']) ? (int) $in['collected_by'] : null;
+        $res = DB::transaction(static function () use ($order, $v, $method, $reference, $by, $now, $door, $collectedBy): array {
             $number = DocumentNumber::next('payment');
             $pid = (int) DB::table('payments')->insertGetId([
                 'payment_number' => $number,
@@ -160,7 +163,8 @@ final class Ledger
                 'customer_id' => (int) $order['customer_id'],
                 'payment_attempt_id' => null,
                 'method' => $method,
-                'collected_via' => 'shop',
+                'collected_via' => $door ? 'door' : 'shop',
+                'collected_by' => $collectedBy,
                 'payment_account_id' => $v['payment_account_id'],
                 'amount' => $v['amount'],
                 'reference' => $reference,
