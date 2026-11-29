@@ -1,6 +1,6 @@
 # Delivery screen (delivery boys)
 
-**Planned, not built. Final plan agreed with the owner 2026-11-29.** Design reference: `html/admin/delivery.html`
+**PR 1 built (branch `feature/delivery-access`): migration 000023, Delivery role, delivery-only lock, lead + helpers + date at dispatch, reassign. PRs 2–4 next.** Final plan agreed with the owner 2026-11-29. Design reference: `html/admin/delivery.html`
 (`?tab=todo|load|done`, `?sheet=deliver` / `?sheet=deliver&otp=wrong` / `?sheet=fail`, `?empty=1`;
 demo delivery code `123456`).
 
@@ -73,7 +73,8 @@ Couriers keep working as today (courier name + tracking at dispatch).
   any staff login opens every page. So this ships with a small middleware, `DeliveryOnly`: a staff
   member whose permissions are **all** within the Delivery role can open only `/admin/delivery…`,
   `/admin/account…` and Log out; everything else gives 403. Login sends them straight to
-  `/admin/delivery`. Phase 5 later replaces it with normal `can:` checks.
+  `/admin/delivery`. Built as `Delivery\DeliveryAccess`, enforced inside `AdminAuth` so every
+  admin route group is covered (tests check all admin GET routes). Phase 5 later replaces it with normal `can:` checks.
 - Every delivery endpoint loads the order with `WHERE status = dispatched AND (assigned_to = me OR
   I am a helper)` and answers 404 otherwise; marking and money need `assigned_to = me`. The Delivered tab shows today only, without phone or address.
 - Owner / Order manager can also open the page (to see what a delivery boy sees).
@@ -123,8 +124,8 @@ order_deliveries     + assigned_to bigint nullable index     -- lead, admin_user
 delivery_helpers     id, order_id idx, admin_user_id idx, created_at
 delivery_attempts    id, order_id idx, admin_user_id idx, outcome (delivered|failed), reason, note, created_at
 delivery_photos      id, order_id idx, attempt_id nullable idx, media_id, admin_user_id, created_at
-payments             + collected_via string default 'office'  -- office | door
-                     + collected_by bigint nullable index     -- delivery boy
+payments             + collected_by bigint nullable index     -- delivery boy
+                     (collected_via already exists: window | shop; door payments add 'door')
 ```
 
 Door payments are written by `Payment\Ledger` (still the only writer of money), so

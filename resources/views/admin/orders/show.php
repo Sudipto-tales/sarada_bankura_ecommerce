@@ -176,11 +176,27 @@ include __DIR__ . '/../partials/header.php';
         <?php if ($st === 'dispatched'): ?><form method="post" action="<?= route('admin.orders.otp', ['id' => $oid]) ?>"><?= csrf_field() ?><button class="btn" type="submit"><i data-lucide="key-round" style="width:16px"></i>New OTP</button></form><?php endif; ?></div>
       <dl class="kv">
         <dt>Dispatched</dt><dd><?= $when($delivery['dispatch_date']) ?></dd>
+        <?php if ($delivery['assigned_to']): ?>
+        <dt>Delivery boy</dt><dd><?= e((string) ($delivery['lead_name'] ?? '—')) ?><?php if ($deliveryHelpers): ?> <span class="muted">+ <?= e(implode(', ', array_column($deliveryHelpers, 'name'))) ?></span><?php endif; ?></dd>
+        <dt>Planned for</dt><dd><?= e(date('j M Y', (int) strtotime((string) $delivery['planned_date']))) ?><?php if ((int) $delivery['attempts'] > 0): ?> · <span class="ord-due"><?= (int) $delivery['attempts'] ?> failed tr<?= (int) $delivery['attempts'] === 1 ? 'y' : 'ies' ?></span><?php endif; ?></dd>
+        <?php else: ?>
         <dt>Courier</dt><dd><?= e((string) ($delivery['courier_name'] ?: '—')) ?></dd>
         <dt>Tracking</dt><dd><?php if ($delivery['tracking_url']): ?><a class="linkbtn" target="_blank" rel="noopener" href="<?= e((string) $delivery['tracking_url']) ?>"><?= e((string) ($delivery['tracking_number'] ?: 'Open tracking')) ?> <i data-lucide="external-link"></i></a><?php else: ?><?= e((string) ($delivery['tracking_number'] ?: '—')) ?><?php endif; ?></dd>
+        <?php endif; ?>
         <dt>OTP</dt><dd><?= $delivery['otp_verified_at'] ? 'Verified ' . $when($delivery['otp_verified_at']) : ($delivery['delivery_date'] ? 'Confirmed manually' : 'Sent ' . $when($delivery['otp_sent_at']) . ' · ' . (int) $delivery['otp_attempts'] . ' wrong tr' . ((int) $delivery['otp_attempts'] === 1 ? 'y' : 'ies')) ?></dd>
         <?php if ($delivery['delivery_note']): ?><dt>Note</dt><dd><?= e((string) $delivery['delivery_note']) ?></dd><?php endif; ?>
       </dl>
+      <?php if ($st === 'dispatched' && $deliveryStaff): $helperIds = array_column($deliveryHelpers, 'id'); ?>
+      <details class="ord-reassign" style="margin-top:12px"><summary class="linkbtn"><?= $delivery['assigned_to'] ? 'Reassign / change date' : 'Give to our delivery boy' ?></summary>
+        <form method="post" action="<?= route('admin.orders.delivery.assign', ['id' => $oid]) ?>" class="stack" style="margin-top:10px"><?= csrf_field() ?>
+          <div class="grid2">
+            <div class="field"><label>Lead</label><select name="delivery_lead"><?php foreach ($deliveryStaff as $ds): ?><option value="<?= (int) $ds['id'] ?>"<?= (int) $ds['id'] === (int) $delivery['assigned_to'] ? ' selected' : '' ?>><?= e($ds['name']) ?></option><?php endforeach; ?></select></div>
+            <div class="field"><label>Delivery date</label><input type="date" name="planned_date" value="<?= e((string) ($delivery['planned_date'] && $delivery['planned_date'] >= $deliveryToday ? $delivery['planned_date'] : $deliveryToday)) ?>" min="<?= e($deliveryToday) ?>"></div>
+          </div>
+          <?php if (count($deliveryStaff) > 1): ?><div class="field"><label>Helpers</label><input type="hidden" name="delivery_helpers[]" value=""><?php foreach ($deliveryStaff as $ds): ?><label class="checkline"><input type="checkbox" name="delivery_helpers[]" value="<?= (int) $ds['id'] ?>"<?= in_array((int) $ds['id'], $helperIds, true) ? ' checked' : '' ?>> <?= e($ds['name']) ?></label><?php endforeach; ?></div><?php endif; ?>
+          <div><button class="btn gold" type="submit"><i data-lucide="user-round-check" style="width:16px"></i>Save delivery</button></div>
+        </form></details>
+      <?php endif; ?>
     </section>
     <?php endif; ?>
 
@@ -315,8 +331,23 @@ include __DIR__ . '/../partials/header.php';
 <div class="modal-backdrop" id="dlg-dispatched"><form class="modal" method="post" action="<?= e($tr) ?>"><?= csrf_field() ?><input type="hidden" name="to" value="dispatched">
   <div class="modal-h"><div><div class="eyebrow"><?= e((string) $o['order_number']) ?></div><h3>Dispatch</h3></div><button type="button" class="iconbtn" data-close aria-label="Close"><i data-lucide="x"></i></button></div>
   <div class="stack">
+    <div class="field"><label>Delivered by</label>
+      <div class="pm-channels">
+        <label><input type="radio" name="delivery_mode" value="own" data-dmode<?= $deliveryStaff ? ' checked' : ' disabled' ?>><span><i data-lucide="user-round"></i>Our delivery boy</span></label>
+        <label><input type="radio" name="delivery_mode" value="courier" data-dmode<?= $deliveryStaff ? '' : ' checked' ?>><span><i data-lucide="truck"></i>Courier / transport</span></label>
+      </div>
+      <?php if (!$deliveryStaff): ?><small class="muted">No delivery boys yet — add one under Staff with the <b>Delivery</b> role.</small><?php endif; ?></div>
+    <div class="stack" data-dpanel="own"<?= $deliveryStaff ? '' : ' hidden' ?>>
+      <div class="grid2">
+        <div class="field"><label>Lead (takes the code and the money)</label><select name="delivery_lead"><?php foreach ($deliveryStaff as $ds): ?><option value="<?= (int) $ds['id'] ?>"><?= e($ds['name']) ?></option><?php endforeach; ?></select></div>
+        <div class="field"><label>Delivery date</label><input type="date" name="planned_date" value="<?= e($deliveryToday) ?>" min="<?= e($deliveryToday) ?>"></div>
+      </div>
+      <?php if (count($deliveryStaff) > 1): ?><div class="field"><label>Helpers (see the order, can’t mark it)</label><?php $helperIds = []; ?><?php foreach ($deliveryStaff as $ds): ?><label class="checkline"><input type="checkbox" name="delivery_helpers[]" value="<?= (int) $ds['id'] ?>"<?= in_array((int) $ds['id'], $helperIds, true) ? ' checked' : '' ?>> <?= e($ds['name']) ?></label><?php endforeach; ?></div><?php endif; ?>
+    </div>
+    <div class="stack" data-dpanel="courier"<?= $deliveryStaff ? ' hidden' : '' ?>>
     <div class="grid2"><div class="field"><label>Courier / vehicle</label><input name="courier_name" maxlength="120" placeholder="Own truck, WB-67 1234"></div><div class="field"><label>Tracking / LR no.</label><input name="tracking_number" maxlength="80"></div></div>
     <div class="field"><label>Tracking link</label><input name="tracking_url" type="url" maxlength="255" placeholder="https://…"></div>
+    </div>
     <div class="notice"><b>What happens:</b> the <?= e(Docs::title($o)) ?> is issued with the next number, tracked stock is taken out, and a delivery OTP is created for you to send.
       <?php if ((float) $o['due_amount'] > 0): ?><br><span class="ord-due"><?= $inr($o['due_amount']) ?> is still due</span> — dispatch is allowed; collect it as agreed.<?php endif; ?></div>
   </div>
@@ -380,6 +411,9 @@ $scripts .= '<script>window.ORD_DO=' . json_encode($do) . ';</script>' . <<<'JS'
     m.querySelector('form').addEventListener('submit',function(){var b=m.querySelector('button[type=submit]');setTimeout(function(){b.disabled=true},0)});
   });
   document.addEventListener('keydown',function(e){if(e.key==='Escape')document.querySelectorAll('.modal-backdrop.show').forEach(function(m){m.classList.remove('show')})});
+  document.querySelectorAll('[data-dmode]').forEach(function(r){r.addEventListener('change',function(){
+    var f=r.form;f.querySelectorAll('[data-dpanel]').forEach(function(p){p.hidden=p.dataset.dpanel!==r.value});
+  })});
   var mt=document.getElementById('manualToggle');
   if(mt)mt.addEventListener('change',function(){document.getElementById('manualField').hidden=!mt.checked;document.getElementById('otpField').hidden=mt.checked;});
   document.querySelectorAll('[data-copy]').forEach(function(b){b.addEventListener('click',function(){

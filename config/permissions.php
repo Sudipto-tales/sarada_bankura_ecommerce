@@ -1,7 +1,7 @@
 <?php
 
 /**
- * Admin permissions (docs/admin-access.md) and the 8 starting roles.
+ * Admin permissions (docs/admin-access.md) and the 9 starting roles.
  *
  * Permissions live here in code, grouped by section; only role ↔ permission links are stored in
  * the database (role_permissions). New modules add their permissions to 'sections'.
@@ -47,6 +47,10 @@ return [
             'orders.dispatch' => ['Dispatch', 'act'],
             'orders.deliver' => ['Mark delivered', 'act'],
             'orders.documents' => ['Invoices & packing slips', 'act'],
+        ]],
+        'delivery' => ['label' => 'Delivery', 'permissions' => [
+            'delivery.view' => ['Delivery screen (own assigned orders)', 'act'],
+            'delivery.collect' => ['Take money at the door', 'act'],
         ]],
         'payments' => ['label' => 'Payments', 'permissions' => [
             'payments.view' => ['View payments', 'view'],
@@ -109,6 +113,10 @@ return [
         ]],
         'stock-keeper' => ['name' => 'Stock keeper', 'description' => 'Godown / showroom stock; dispatches orders.', 'permissions' => [
             'dashboard.view', 'inventory.view', 'inventory.receive', 'inventory.adjust', 'catalog.view', 'orders.view', 'orders.dispatch',
+        ]],
+        // Delivery-only staff are locked to /admin/delivery + their account (App\Services\Delivery\DeliveryAccess).
+        'delivery' => ['name' => 'Delivery', 'description' => 'Delivery boy — sees only the orders assigned to him today, marks them delivered with the customer’s code, takes cash / UPI at the door.', 'permissions' => [
+            'delivery.view', 'delivery.collect', 'orders.deliver',
         ]],
         'customer-support' => ['name' => 'Customer support', 'description' => 'Phone / WhatsApp / walk-in: enquiries, customers, order look-ups, review replies.', 'permissions' => [
             'dashboard.view', 'enquiries.view', 'enquiries.reply', 'enquiries.assign', 'customers.view', 'customers.edit', 'orders.view', 'reviews.view', 'reviews.reply',

@@ -2,7 +2,9 @@
 
 namespace App\Controllers\Admin;
 
+use App\Services\AdminAccess\Guard;
 use App\Services\Customer\Phone;
+use App\Services\Delivery\DeliveryService;
 use App\Services\Inventory\InventoryService;
 use App\Services\Order\DocumentService;
 use App\Services\Order\OrderException;
@@ -137,7 +139,11 @@ class OrderController
             'o' => $o,
             'items' => $items,
             'history' => DB::select('SELECT * FROM order_status_history WHERE order_id = ? ORDER BY id DESC', [$oid]),
-            'delivery' => DB::selectOne('SELECT * FROM order_deliveries WHERE order_id = ?', [$oid]),
+            'delivery' => DB::selectOne('SELECT d.*, u.name AS lead_name FROM order_deliveries d LEFT JOIN admin_users u ON u.id = d.assigned_to WHERE d.order_id = ?', [$oid]),
+            // Delivery boys (docs/delivery.md): dispatch dialog + reassign
+            'deliveryStaff' => DeliveryService::deliveryStaff(),
+            'deliveryHelpers' => DeliveryService::helpers($oid),
+            'deliveryToday' => DeliveryService::today(),
             'invoice' => DocumentService::invoiceFor($oid),
             'slip' => DB::selectOne("SELECT * FROM order_invoices WHERE order_id = ? AND document_type = 'packing_slip'", [$oid]),
             'customer' => DB::selectOne('SELECT id, name, phone, email, company, customer_type, total_orders FROM customers WHERE id = ?', [(int) $o['customer_id']]),
@@ -222,6 +228,19 @@ class OrderController
             session()->flash('order_otp', Orders::resendOtp((int) $id, null, $sentVia));
             session()->flash('order_otp_sent', $sentVia);
             session()->flash('success', 'New delivery OTP generated — send it to the customer. The old one no longer works.');
+        } catch (OrderException $e) {
+            session()->flash('error', $e->getMessage());
+        }
+
+        return redirect(route('admin.orders.show', ['id' => (int) $id]));
+    }
+
+    /** Office: change the delivery boy / helpers / date while the order is out for delivery. */
+    public function reassignDelivery(Request $request, string $id): Response
+    {
+        try {
+            DeliveryService::reassign((int) $id, $request->input(), Guard::id());
+            session()->flash('success', 'Delivery updated.');
         } catch (OrderException $e) {
             session()->flash('error', $e->getMessage());
         }
