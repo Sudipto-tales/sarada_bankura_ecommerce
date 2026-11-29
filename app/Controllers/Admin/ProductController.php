@@ -2,6 +2,7 @@
 
 namespace App\Controllers\Admin;
 
+use App\Services\Catalog\BoxContents;
 use App\Models\Product;
 use App\Requests\StoreProductRequest;
 use App\Services\Media\MediaException;
@@ -160,6 +161,8 @@ class ProductController
             'price' => 'nullable|numeric',
             'compare_at_price' => 'nullable|numeric',
             'cost_price' => 'nullable|numeric',
+            'pieces_per_box' => 'nullable|integer|min:1|max:999',
+            'piece_area' => 'nullable|numeric|min:0.0001',
             'meta_description' => 'nullable|max:500',
         ], [
             'sku.unique' => 'This SKU is already in use.',
@@ -390,6 +393,18 @@ class ProductController
         }
     }
 
+    /** The posted "slab_size" attribute value, used to fill sq ft per piece when left blank. */
+    private function postedSize(Request $request): ?string
+    {
+        $attr = DB::selectOne("SELECT id FROM attributes WHERE code = 'slab_size'");
+        if ($attr === null) {
+            return null;
+        }
+        $v = ((array) $request->input('attr', []))[(int) $attr['id']] ?? null;
+
+        return is_array($v) ? (string) ($v[0] ?? '') : (string) $v;
+    }
+
     private function saveRelations(int $id, Request $request, bool $replace = false): void
     {
         if ($replace) {
@@ -398,15 +413,24 @@ class ProductController
             }
         }
 
-        DB::table('product_pricing')->insert([
+        $pieces = $request->input('pieces_per_box');
+        $pieceArea = $request->input('piece_area');
+        if (num_or_null($pieces) !== null && num_or_null($pieceArea) === null) {
+            $pieceArea = BoxContents::pieceAreaFromSize($this->postedSize($request));
+        }
+        [$box] = BoxContents::normalise([
+            'pieces_per_box' => $pieces,
+            'piece_area' => $pieceArea,
+            'pack_qty' => $request->input('pack_qty'),
+            'pack_unit' => $request->input('pack_unit'),
+        ]);
+        DB::table('product_pricing')->insert($box + [
             'product_id' => $id,
             'price' => num_or_null($request->input('price')),
             'compare_at_price' => num_or_null($request->input('compare_at_price')),
             'cost_price' => num_or_null($request->input('cost_price')),
             'currency' => $request->input('currency', 'INR'),
             'unit' => $request->input('selling_unit') ?: null,
-            'pack_qty' => num_or_null($request->input('pack_qty')),
-            'pack_unit' => num_or_null($request->input('pack_qty')) !== null ? blank_to_null($request->input('pack_unit')) : null,
         ]);
 
         foreach ((array) $request->input('attr', []) as $attributeId => $value) {
@@ -538,6 +562,7 @@ class ProductController
             $out[] = [
                 'id' => (int) $v['id'], 'sku' => $v['sku'], 'title' => $v['title'], 'values' => implode(',', $ids),
                 'price' => $v['price'], 'compare_at_price' => $v['compare_at_price'], 'unit' => $v['unit'] ?? '',
+                'pieces_per_box' => $v['pieces_per_box'] ?? '', 'piece_area' => isset($v['piece_area']) ? rtrim(rtrim((string) $v['piece_area'], '0'), '.') : '',
                 'status' => $v['status'], 'is_default' => (int) $v['is_default'],
             ];
         }
@@ -584,6 +609,11 @@ class ProductController
                 $errors['variants'][] = 'Variant SKU "' . $sku . '" already belongs to another product.';
                 continue;
             }
+            [$box, $boxError] = BoxContents::normalise(['pieces_per_box' => $v['pieces_per_box'] ?? null, 'piece_area' => $v['piece_area'] ?? null]);
+            if ($boxError !== null) {
+                $errors['variants'][] = 'Variant "' . $sku . '": ' . $boxError;
+                continue;
+            }
             $status = (string) ($v['status'] ?? 'active');
             $rows[] = [
                 'id' => (int) ($v['id'] ?? 0),
@@ -593,6 +623,7 @@ class ProductController
                 'price' => num_or_null($v['price'] ?? null),
                 'compare_at_price' => num_or_null($v['compare_at_price'] ?? null),
                 'unit' => trim((string) ($v['unit'] ?? '')) ?: null,
+                'box' => $box,
                 'status' => isset(VariantController::STATUSES[$status]) ? $status : 'active',
                 'is_default' => (string) $key === $default ? 1 : 0,
             ];
@@ -623,7 +654,13 @@ class ProductController
             $data = [
                 'sku' => $r['sku'], 'title' => $r['title'], 'price' => $r['price'], 'compare_at_price' => $r['compare_at_price'],
                 'unit' => $r['unit'], 'status' => $r['status'], 'is_default' => $r['is_default'], 'sort' => $sort, 'updated_at' => $now,
+                'pieces_per_box' => $r['box']['pieces_per_box'], 'piece_area' => $r['box']['piece_area'],
             ];
+            // Both piece fields set: the variant's sq ft per box follows them. Otherwise keep its pack_qty.
+            if ($r['box']['pack_qty'] !== null) {
+                $data['pack_qty'] = $r['box']['pack_qty'];
+                $data['pack_unit'] = $r['box']['pack_unit'];
+            }
             if ($r['id'] && in_array($r['id'], $existing, true)) {
                 $vid = $r['id'];
                 DB::table('product_variants')->where('id', $vid)->update($data);

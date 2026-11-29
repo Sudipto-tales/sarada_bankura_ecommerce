@@ -3,73 +3,294 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Area <title>Track Your Order — Maa Sarada</title> Cost Calculator — Maa Sarada</title>
+<title>Area &amp; Cost Calculator — Maa Sarada</title>
 <link rel="icon" href="assets/logo.webp">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,400;9..144,500&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdn.tailwindcss.com/3.4.16"></script>
 <script src="assets/store.js"></script>
 <script src="https://unpkg.com/lucide@0.544.0/dist/umd/lucide.min.js"></script>
+<style>
+  .seg{display:inline-flex;padding:3px;border-radius:999px;background:#F1ECE2}
+  .seg button{height:32px;padding:0 12px;border-radius:999px;font-size:12.5px;font-weight:600;color:#5b6664;display:inline-flex;align-items:center;gap:6px}
+  .seg button[aria-pressed="true"]{background:#fff;color:#15211F;box-shadow:0 1px 2px rgba(21,33,31,.12)}
+  .chip{height:34px;padding:0 14px;border-radius:999px;border:1px solid rgba(21,33,31,.14);font-size:13px;font-weight:600}
+  .chip[aria-pressed="true"]{background:#15211F;color:#F6F2EA;border-color:#15211F}
+  .num{font-variant-numeric:tabular-nums}
+</style>
 </head>
-<body class="font-sans text-[15px]">
+<body class="font-sans text-[15px] pb-24 lg:pb-0">
+<!--
+  Design reference for the tile box calculator (docs/tile-boxes.md).
+  New data per buyable option (product_pricing / product_variants):
+    pieces_per_box   e.g. 4          — how many tiles are in one box
+    piece_area       e.g. 3.875      — sq ft covered by ONE tile (from the tile size, 600 × 600 mm)
+    pack_qty         e.g. 15.5       — sq ft per box = pieces_per_box × piece_area (kept, saved by the server)
+  Design states: ?tile=<slug> picks a tile ( ivory-cream-tiles · oak-plank-200x1200 · glossy-wall-300x450 ·
+  slate-grey-800x800 · old-box-tile (box with no piece count yet) · statuario-white (sold by sq ft) ).
+-->
 <main id="main" class="w-full max-w-[2000px] mx-auto px-4 sm:px-6 lg:px-10 2xl:px-16 pt-8">
-  <p class="eyebrow">Plan your space</p><h1 class="font-display text-[40px] sm:text-[48px] leading-tight tracking-tight mt-1">Area &amp; cost calculator</h1>
-  <p class="text-ink-500 mt-2 max-w-2xl">Add your rooms, pick a stone and we’ll work out how much to order — including cutting waste, boxes and GST.</p>
+  <p class="eyebrow">Plan your space</p>
+  <h1 class="font-display text-[36px] sm:text-[48px] leading-tight tracking-tight mt-1">Tile &amp; stone calculator</h1>
+  <p class="text-ink-500 mt-2 max-w-2xl">Add your floors and walls, pick a tile, and we’ll work out how many <b class="text-ink">pieces</b> and <b class="text-ink">boxes</b> to order — with cutting waste and GST.</p>
+
   <div class="mt-8 grid lg:grid-cols-[minmax(0,1fr),420px] gap-6 items-start">
-    <div class="space-y-6">
-      <section class="bg-white rounded-[24px] border border-ink/5 p-6 sm:p-8">
-        <div class="flex items-center justify-between"><h2 class="font-display text-[24px]">1 · Your rooms</h2><button id="addRoom" class="btn btn-line !h-10 !px-4 text-[13.5px]"><i data-lucide="plus"></i> Add room</button></div>
-        <div id="rooms" class="mt-5 space-y-3"></div>
-        <label class="mt-5 flex items-center gap-3 text-[14px]">Extra for cutting &amp; breakage <select id="waste" class="field !w-28 !h-10"><option value="5">5%</option><option value="8" selected>8%</option><option value="10">10%</option><option value="15">15% (diagonal)</option></select></label>
+    <div class="space-y-6 min-w-0">
+
+      <!-- 1 · areas -->
+      <section class="bg-white rounded-[24px] border border-ink/5 p-5 sm:p-8">
+        <div class="flex items-center justify-between gap-3 flex-wrap">
+          <h2 class="font-display text-[24px]">1 · Where are you tiling?</h2>
+          <div class="flex gap-2">
+            <button id="addFloor" class="btn btn-line !h-10 !px-4 text-[13.5px]"><i data-lucide="square"></i> Floor</button>
+            <button id="addWall" class="btn btn-line !h-10 !px-4 text-[13.5px]"><i data-lucide="panel-left"></i> Wall</button>
+          </div>
+        </div>
+        <div id="areas" class="mt-5 space-y-3"></div>
+        <div class="mt-5 grid sm:grid-cols-[auto,1fr] gap-3 items-center text-[14px]">
+          <span>Extra for cutting &amp; breakage</span>
+          <div class="flex flex-wrap gap-2" id="waste"></div>
+        </div>
       </section>
-      <section class="bg-white rounded-[24px] border border-ink/5 p-6 sm:p-8" data-map="purchasable products → variants (price per unit, pack_qty)">
-        <h2 class="font-display text-[24px]">2 · Choose a stone</h2>
-        <div id="stones" class="mt-5 grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-3"></div>
-        <div id="opts" class="mt-5 space-y-4"></div>
+
+      <!-- 2 · tiles -->
+      <section class="bg-white rounded-[24px] border border-ink/5 p-5 sm:p-8">
+        <div class="flex items-center justify-between gap-3 flex-wrap">
+          <h2 class="font-display text-[24px]">2 · Choose a tile</h2>
+          <div class="flex flex-wrap gap-2" id="filters"></div>
+        </div>
+        <div id="tiles" class="mt-5 grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-3"></div>
+        <div id="opts" class="mt-5"></div>
       </section>
+
+      <!-- 3 · box contents + converter -->
+      <section id="boxSec" class="bg-white rounded-[24px] border border-ink/5 p-5 sm:p-8"></section>
+
+      <!-- 4 · layout preview -->
+      <section id="layoutSec" class="bg-white rounded-[24px] border border-ink/5 p-5 sm:p-8"></section>
     </div>
-    <aside id="out" class="lg:sticky lg:top-[92px] rounded-[28px] bg-ink text-cream p-6 sm:p-7"></aside>
+
+    <aside id="out" class="lg:sticky lg:top-[92px] rounded-[28px] bg-ink text-cream p-6 sm:p-7" aria-live="polite"></aside>
   </div>
 </main>
+
+<!-- mobile summary bar -->
+<div id="mbar" class="lg:hidden fixed inset-x-0 bottom-0 z-30 bg-ink text-cream px-4 py-3 flex items-center gap-3 shadow-[0_-8px_24px_rgba(0,0,0,.18)]"></div>
+
 <script>
 renderChrome({ active: 'plan' });
-let rooms = [{ name: 'Living room', l: 18, w: 14, minus: 0 }, { name: 'Dining', l: 12, w: 10, minus: 6 }];
-const choices = live.filter(purchasable); let p = choices[0], sel = selFromVariant(defaultVariant(p));
-function renderRooms() {
-  $('#rooms').innerHTML = rooms.map((r, i) => `<div class="grid grid-cols-[1fr,80px,80px,90px,auto] gap-2 items-end">
-    <label><span class="text-[12px] text-ink-500">Room</span><input class="field !h-10" value="${esc(r.name)}" data-i="${i}" data-k="name"></label>
-    <label><span class="text-[12px] text-ink-500">Length ft</span><input type="number" min="0" class="field !h-10" value="${r.l}" data-i="${i}" data-k="l"></label>
-    <label><span class="text-[12px] text-ink-500">Width ft</span><input type="number" min="0" class="field !h-10" value="${r.w}" data-i="${i}" data-k="w"></label>
-    <label title="Cupboards, kitchen platform, etc."><span class="text-[12px] text-ink-500">Minus sq ft</span><input type="number" min="0" class="field !h-10" value="${r.minus}" data-i="${i}" data-k="minus"></label>
-    <button class="w-10 h-10 rounded-full hover:bg-cream grid place-items-center text-ink-400" data-del="${i}" aria-label="Remove room"><i data-lucide="trash-2"></i></button></div>`).join('');
+
+/* ---------- tile artwork: a few tiles of the real size laid together ---------- */
+function tileArt(wmm, hmm, base, line, vein) {
+  const s = 300 / Math.max(wmm, hmm) * .62, tw = wmm * s, th = hmm * s;
+  let r = '';
+  for (let y = -th; y < 300; y += th) for (let x = (Math.round(y / th) % 2 && wmm / hmm > 2.5 ? -tw / 2 : 0) - tw; x < 300; x += tw)
+    r += `<rect x="${x + 1}" y="${y + 1}" width="${tw - 2}" height="${th - 2}" rx="1" fill="${base}"/>` + (vein ? `<path d="M${x + tw * .1} ${y + th * .8} C${x + tw * .4} ${y + th * .5},${x + tw * .6} ${y + th * .7},${x + tw * .9} ${y + th * .2}" stroke="${vein}" stroke-width="1.4" fill="none" opacity=".55"/>` : '');
+  return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="300" height="225" viewBox="0 0 300 225"><rect width="300" height="225" fill="${line}"/>${r}</svg>`);
+}
+
+/* ---------- demo options (shape of Store\Calculator::stones() after this change) ---------- */
+const mm2sqft = (w, h) => w * h / 92903.04;          // 1 sq ft = 92,903.04 mm²
+const T = (slug, name, kind, w, h, ppb, price, art, extra = {}) => {
+  const pa = w && h ? round4(mm2sqft(w, h)) : null;
+  return { slug, name, kind, size: w ? `${w} × ${h} mm` : null, w, h, unit: 'box', price, pieces_per_box: ppb, piece_area: ppb ? pa : null,
+           pack_qty: ppb ? round2(ppb * pa) : extra.pack_qty, pack_unit: 'sq ft', min_qty: extra.min_qty || null, img: art, stock: extra.stock || 'in' };
+};
+const round4 = x => Math.round(x * 1e4) / 1e4;
+const TILES = [
+  T('ivory-cream-tiles', 'Ivory Cream 600×600', 'floor', 600, 600, 4, 2290, tileArt(600, 600, '#F3ECDF', '#D8CDB8', '#CBBB9C')),
+  T('oak-plank-200x1200', 'Oak Plank Wood-look', 'floor', 200, 1200, 6, 2480, tileArt(1200, 200, '#B98A5E', '#7C5A3C', '#8E6643')),
+  T('slate-grey-800x800', 'Slate Grey Matt 800×800', 'floor', 800, 800, 3, 3150, tileArt(800, 800, '#7D8486', '#5B6163')),
+  T('glossy-wall-300x450', 'Glossy Aqua Wall 300×450', 'wall', 300, 450, 8, 1180, tileArt(300, 450, '#CFE3E4', '#F6F2EA'), { stock: 'low' }),
+  T('subway-white-75x300', 'Subway White 75×300', 'wall', 75, 300, 44, 1640, tileArt(300, 75, '#FBF9F5', '#C9C3B8')),
+  // box product whose pieces per box is not filled in yet: works on sq ft per box only (today's behaviour)
+  T('old-box-tile', 'Bianco Satin (old listing)', 'floor', 600, 1200, null, 2650, tileArt(1200, 600, '#ECE8E1', '#CFC8BC', '#B8B0A2'), { pack_qty: 15.5 }),
+  // stone sold by sq ft: no boxes, no pieces
+  ...live.filter(purchasable).filter(p => p.pricing.unit === 'sq ft').slice(0, 2).map(p => ({ slug: p.slug, name: p.name, kind: 'stone', size: null, unit: 'sq ft',
+      price: priceOf(p, p.variants.length ? defaultVariant(p) : null), pieces_per_box: null, piece_area: null, pack_qty: null, min_qty: 50, img: p.img, stock: 'in' }))
+];
+
+/* ---------- state ---------- */
+const q = new URLSearchParams(location.search);
+let areas = [
+  { type: 'floor', name: 'Living room', l: 18, w: 14, minus: 0 },
+  { type: 'floor', name: 'Bedroom', l: 12, w: 11, minus: 6 },
+  { type: 'wall', name: 'Bathroom walls', l: 22, w: 7, minus: 14 }
+];
+let waste = 8, filter = 'all', tile = TILES.find(t => t.slug === q.get('tile')) || TILES[0], conv = { qty: 10, unit: 'box' };
+const WASTE = [[5, 'Straight · 5%'], [8, 'Straight · 8%'], [12, 'Diagonal · 12%'], [15, 'Herringbone · 15%']];
+const FILTERS = [['all', 'All'], ['floor', 'Floor tiles'], ['wall', 'Wall tiles'], ['stone', 'Marble & granite']];
+const n = (x, d = 2) => Number(x).toLocaleString('en-IN', { maximumFractionDigits: d });
+const sqftOf = a => Math.max(0, a.type === 'area' ? a.l : a.l * a.w - a.minus);
+const hasPieces = t => t.unit === 'box' && t.pieces_per_box && t.piece_area;
+
+/* The maths (same as the server will use):
+   need sq ft = area × (1 + waste)
+   pieces     = ⌈ need ÷ piece_area ⌉
+   boxes      = ⌈ pieces ÷ pieces_per_box ⌉   (then minimum / step)
+   no piece count → boxes = ⌈ need ÷ sq ft per box ⌉ ; sq ft product → qty = ⌈ need ⌉            */
+function estimate(t, areaSqft) {
+  const need = areaSqft * (1 + waste / 100);
+  if (hasPieces(t)) {
+    const pieces = Math.ceil(need / t.piece_area - 1e-9);
+    const boxes = Math.max(Math.ceil(pieces / t.pieces_per_box), t.min_qty || 0);
+    const got = boxes * t.pieces_per_box;
+    return { need, pieces, qty: boxes, got, spare: got - pieces, cover: round2(boxes * t.pack_qty) };
+  }
+  if (t.unit === 'box') { const boxes = Math.ceil(need / t.pack_qty - 1e-9); return { need, qty: boxes, cover: round2(boxes * t.pack_qty) }; }
+  return { need, qty: Math.max(Math.ceil(need), t.min_qty || 0), cover: Math.max(Math.ceil(need), t.min_qty || 0) };
+}
+
+/* ---------- 1 · areas ---------- */
+function renderAreas() {
+  $('#areas').innerHTML = areas.map((a, i) => {
+    const seg = [['floor', 'Floor', 'square'], ['wall', 'Wall', 'panel-left'], ['area', 'Sq ft', 'hash']].map(([v, l, ic]) =>
+      `<button data-i="${i}" data-type="${v}" aria-pressed="${a.type === v}"><i data-lucide="${ic}" class="w-3.5 h-3.5"></i>${l}</button>`).join('');
+    const f = (k, label, title = '') => `<label title="${title}"><span class="text-[12px] text-ink-500">${label}</span><input type="number" min="0" step="0.1" inputmode="decimal" class="field !h-10 num" value="${a[k]}" data-i="${i}" data-k="${k}"></label>`;
+    const fields = a.type === 'floor' ? f('l', 'Length ft') + f('w', 'Width ft') + f('minus', 'Minus sq ft', 'Cupboards, kitchen platform…')
+                 : a.type === 'wall' ? f('l', 'Wall width ft', 'Add all walls together: the room’s perimeter') + f('w', 'Height ft') + f('minus', 'Doors / windows sq ft', 'A door is about 21 sq ft (3 × 7 ft), a window about 12')
+                 : f('l', 'Total sq ft') + '<span></span><span></span>';
+    return `<div class="rounded-2xl bg-cream-50 border border-ink/5 p-3 sm:p-4">
+      <div class="flex items-center gap-2 flex-wrap"><div class="seg">${seg}</div>
+        <input class="field !h-9 !bg-transparent !border-transparent hover:!border-ink/10 font-semibold flex-1 min-w-[140px]" value="${esc(a.name)}" data-i="${i}" data-k="name" maxlength="40" aria-label="Name">
+        <span class="text-[13px] text-ink-500 num">${n(sqftOf(a), 1)} sq ft</span>
+        <button class="w-9 h-9 rounded-full hover:bg-white grid place-items-center text-ink-400" data-del="${i}" aria-label="Remove"><i data-lucide="trash-2"></i></button></div>
+      <div class="mt-3 grid grid-cols-3 gap-2 items-end">${fields}</div></div>`;
+  }).join('');
+  $('#waste').innerHTML = WASTE.map(([v, l]) => `<button class="chip" data-waste="${v}" aria-pressed="${waste === v}">${l}</button>`).join('');
   icons();
 }
-function renderStones() {
-  $('#stones').innerHTML = choices.map(x => `<button class="text-left rounded-2xl border p-2 ${x === p ? 'border-ink ring-1 ring-ink bg-cream-50' : 'border-ink/10 hover:border-ink/40'}" data-pick="${x.slug}"><img src="${x.img}" alt="" class="w-full aspect-[4/3] rounded-xl object-cover"><p class="text-[13.5px] font-semibold mt-2 leading-tight">${esc(x.name)}</p><p class="text-[12px] text-ink-400">from ${inr(minPrice(x))}/${x.pricing.unit}</p></button>`).join('');
-  if (p.variants.length) renderOptions($('#opts'), p, sel, s => { sel = s; renderStones(); calc(); }); else $('#opts').innerHTML = '';
+
+/* ---------- 2 · tiles ---------- */
+function boxLine(t) {
+  if (hasPieces(t)) return `${t.pieces_per_box} pcs · ${n(t.pack_qty)} sq ft / box`;
+  if (t.unit === 'box') return `${n(t.pack_qty)} sq ft / box`;
+  return 'Sold by the sq ft';
 }
+function renderTiles() {
+  $('#filters').innerHTML = FILTERS.map(([v, l]) => `<button class="chip !h-8 !text-[12.5px]" data-filter="${v}" aria-pressed="${filter === v}">${l}</button>`).join('');
+  $('#tiles').innerHTML = TILES.filter(t => filter === 'all' || t.kind === filter).map(t => `<button class="text-left rounded-2xl border p-2 ${t === tile ? 'border-ink ring-1 ring-ink bg-cream-50' : 'border-ink/10 hover:border-ink/40'}" data-pick="${t.slug}">
+      <span class="relative block"><img src="${t.img}" alt="" class="w-full aspect-[4/3] rounded-xl object-cover">
+        ${t.size ? `<span class="absolute left-2 bottom-2 rounded-full bg-white/90 px-2 py-0.5 text-[11px] font-semibold">${t.size}</span>` : ''}
+        ${t.stock === 'low' ? '<span class="absolute right-2 top-2 rounded-full bg-copper text-white px-2 py-0.5 text-[10.5px] font-semibold">Few left</span>' : ''}</span>
+      <span class="block text-[13.5px] font-semibold mt-2 leading-tight">${esc(t.name)}</span>
+      <span class="block text-[12px] text-ink-500 mt-0.5">${boxLine(t)}</span>
+      <span class="block text-[12.5px] font-semibold mt-1">${inr(t.price)}<span class="text-ink-400 font-normal">/${t.unit}</span>${t.unit === 'box' ? `<span class="text-ink-400 font-normal"> · ${inr(t.price / t.pack_qty)}/sq ft</span>` : ''}</span></button>`).join('');
+}
+
+/* ---------- 3 · box contents + converter ---------- */
+function boxPic(ppb) {
+  const show = Math.min(ppb, 12), cols = show <= 4 ? 2 : show <= 6 ? 3 : 4;
+  return `<div class="relative w-[150px] shrink-0"><div class="rounded-2xl border-2 border-dashed border-copper/50 bg-copper-50 p-3">
+    <div class="grid gap-1.5" style="grid-template-columns:repeat(${cols},1fr)">${Array.from({ length: show }, () => `<span class="aspect-square rounded-[5px] bg-white border border-ink/10 bg-cover" style="background-image:url('${tile.img}')"></span>`).join('')}</div>
+    ${ppb > show ? `<p class="text-[11px] text-center text-copper font-semibold mt-1.5">+ ${ppb - show} more</p>` : ''}</div>
+    <span class="absolute -top-2.5 left-3 rounded-full bg-copper text-white text-[11px] font-semibold px-2 py-0.5">1 box</span></div>`;
+}
+function renderBox() {
+  const t = tile;
+  if (t.unit !== 'box') { $('#boxSec').innerHTML = `<h2 class="font-display text-[24px]">3 · How it’s sold</h2><p class="text-ink-500 mt-2 text-[14px]">${esc(t.name)} is cut to your order and sold by the <b class="text-ink">sq ft</b> — no boxes or pieces. Minimum ${t.min_qty} sq ft.</p>`; return; }
+  const c = conv, ppb = t.pieces_per_box, pack = t.pack_qty;
+  let pcs, boxes, sq;
+  if (hasPieces(t)) {
+    if (c.unit === 'box') { boxes = c.qty; pcs = boxes * ppb; sq = boxes * pack; }
+    else if (c.unit === 'pcs') { pcs = c.qty; boxes = Math.ceil(pcs / ppb); sq = pcs * t.piece_area; }
+    else { sq = c.qty; pcs = Math.ceil(sq / t.piece_area - 1e-9); boxes = Math.ceil(pcs / ppb); }
+  } else { if (c.unit === 'pcs') c.unit = 'box'; if (c.unit === 'box') { boxes = c.qty; sq = boxes * pack; } else { sq = c.qty; boxes = Math.ceil(sq / pack - 1e-9); } }
+  const units = hasPieces(t) ? [['box', 'Boxes'], ['pcs', 'Pieces'], ['sqft', 'Sq ft']] : [['box', 'Boxes'], ['sqft', 'Sq ft']];
+  const stat = (v, l, hi) => `<div class="rounded-2xl ${hi ? 'bg-teal text-white' : 'bg-cream-50'} px-4 py-3"><p class="font-display text-[26px] leading-none num">${v}</p><p class="text-[12px] mt-1 ${hi ? 'text-white/75' : 'text-ink-500'}">${l}</p></div>`;
+  $('#boxSec').innerHTML = `<h2 class="font-display text-[24px]">3 · What’s in a box</h2>
+    ${hasPieces(t) ? `<div class="mt-5 flex flex-col sm:flex-row gap-5 sm:items-center">${boxPic(ppb)}
+      <div class="flex-1 min-w-0"><p class="text-[13px] text-ink-500">${esc(t.name)}</p>
+        <p class="font-display text-[22px] sm:text-[26px] leading-snug mt-1 num">1 box = <b class="font-medium">${ppb} pieces</b> × ${n(t.piece_area, 3)} sq ft <span class="text-ink-400">=</span> <b class="font-medium text-teal">${n(pack)} sq ft</b></p>
+        <p class="text-[13px] text-ink-500 mt-2">Each piece is ${t.size} (${n(t.piece_area, 3)} sq ft). We only sell full boxes, so leftover pieces stay with you for future repairs.</p></div></div>`
+    : `<div class="mt-4 rounded-2xl bg-cream-50 px-4 py-3 text-[14px] flex gap-3"><i data-lucide="info" class="text-ink-400 shrink-0 mt-0.5"></i><span>1 box covers <b>${n(pack)} sq ft</b>. The number of pieces per box isn’t listed for this tile yet — ask us on WhatsApp if you need it.</span></div>`}
+    <div class="mt-6 pt-5 border-t border-ink/5">
+      <p class="font-semibold text-[14px]">Quick converter</p>
+      <div class="mt-3 flex flex-wrap items-center gap-2"><input id="convQty" type="number" min="0" step="1" inputmode="decimal" class="field !h-10 !w-28 num" value="${c.qty}">
+        <div class="seg" id="convUnit">${units.map(([v, l]) => `<button data-cu="${v}" aria-pressed="${c.unit === v}">${l}</button>`).join('')}</div></div>
+      <div class="mt-4 grid grid-cols-${hasPieces(t) ? 3 : 2} gap-2">
+        ${stat(n(boxes, 0), boxes === 1 ? 'box' : 'boxes', true)}${hasPieces(t) ? stat(n(c.unit === 'box' ? pcs : boxes * ppb, 0), 'pieces you get') : ''}${stat(n(c.unit === 'box' ? sq : boxes * pack, 1), 'sq ft covered')}</div>
+      ${c.unit !== 'box' ? `<p class="text-[12.5px] text-ink-500 mt-2">${n(c.qty)} ${c.unit === 'pcs' ? 'pieces' : 'sq ft'} needs ${n(boxes, 0)} full box${boxes === 1 ? '' : 'es'}${hasPieces(t) ? ` (${boxes * ppb - pcs} piece${boxes * ppb - pcs === 1 ? '' : 's'} spare)` : ''}.</p>` : ''}
+    </div>`;
+  icons();
+}
+
+/* ---------- 4 · layout preview (first floor, to scale) ---------- */
+function renderLayout() {
+  const a = areas.find(x => x.type !== 'area' && x.l > 0 && x.w > 0);
+  if (!tile.w || !a) { $('#layoutSec').hidden = true; return; }
+  $('#layoutSec').hidden = false;
+  const L = a.l * 304.8, W = a.w * 304.8, tw = tile.w > tile.h && a.type === 'floor' ? tile.h : tile.w, th = tile.w > tile.h && a.type === 'floor' ? tile.w : tile.h;
+  const s = 640 / Math.max(L, W * 1.6), vw = L * s, vh = W * s;
+  let full = 0, cut = 0, r = '';
+  for (let y = 0; y < W; y += th) for (let x = 0; x < L; x += tw) {
+    const cw = Math.min(tw, L - x), ch = Math.min(th, W - y), isCut = cw < tw - .5 || ch < th - .5;
+    isCut ? cut++ : full++;
+    r += `<rect x="${x * s}" y="${y * s}" width="${cw * s}" height="${ch * s}" fill="${isCut ? '#F3D9C9' : '#FBF9F5'}" stroke="#C9C3B8" stroke-width=".8"/>`;
+  }
+  $('#layoutSec').innerHTML = `<div class="flex items-start justify-between gap-3 flex-wrap"><div><h2 class="font-display text-[24px]">4 · How it lays out</h2>
+      <p class="text-ink-500 text-[13.5px] mt-1">${esc(a.name)} · ${n(a.l, 1)} × ${n(a.w, 1)} ft · ${tile.size} pieces, straight lay. Drawn to scale.</p></div>
+      <div class="flex gap-4 text-[12.5px]"><span class="flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded-[3px] bg-[#FBF9F5] border border-ink/20"></span>${full} full</span><span class="flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded-[3px] bg-[#F3D9C9] border border-ink/20"></span>${cut} cut at the edges</span></div></div>
+    <div class="mt-5 overflow-hidden rounded-2xl bg-cream-50 p-4 grid place-items-center"><svg viewBox="-2 -2 ${vw + 4} ${vh + 4}" class="w-full max-w-[680px] h-auto" role="img" aria-label="Tile layout of ${esc(a.name)}">${r}<rect x="0" y="0" width="${vw}" height="${vh}" fill="none" stroke="#15211F" stroke-width="2"/></svg></div>
+    <p class="text-[12px] text-ink-400 mt-3">Cut pieces near walls are why we add extra. Diagonal and herringbone patterns cut more, so pick a higher percentage above.</p>`;
+}
+
+/* ---------- estimate ---------- */
 function calc() {
-  const area = rooms.reduce((s, r) => s + Math.max(0, r.l * r.w - r.minus), 0), wst = +$('#waste').value, need = area * (1 + wst / 100);
-  const v = p.variants.length ? pickVariant(p, sel) : null, unit = unitOf(p, v), price = priceOf(p, v), pack = p.pricing.pack_qty;
-  const qty = unit === 'box' ? Math.ceil(need / pack) : Math.ceil(need), sub = round2(qty * price), gst = round2(sub * BUSINESS.gst_percent / 100), total = round2(sub + gst);
-  $('#out').innerHTML = `<p class="text-[12px] uppercase tracking-[.16em] text-cream/60">Your estimate</p><h2 class="font-display text-[26px] leading-tight mt-1">${esc(p.name)}</h2><p class="text-cream/60 text-[13px]">${v ? variantTitle(v) + ' · ' : ''}${inr(price)} / ${unit}</p>
-    <dl class="mt-5 space-y-2.5 text-[14px]"><div class="flex justify-between"><dt class="text-cream/70">Floor area</dt><dd>${area.toLocaleString('en-IN')} sq ft</dd></div><div class="flex justify-between"><dt class="text-cream/70">+ ${wst}% extra</dt><dd>${Math.ceil(need).toLocaleString('en-IN')} sq ft</dd></div>
-      <div class="flex justify-between font-semibold"><dt>Order</dt><dd>${qty.toLocaleString('en-IN')} ${unit}${unit === 'box' ? ` <span class="text-cream/60 font-normal">(${round2(qty * pack)} sq ft)</span>` : ''}</dd></div>
-      <div class="flex justify-between pt-3 border-t border-cream/10"><dt class="text-cream/70">Stone</dt><dd>${inr(sub)}</dd></div><div class="flex justify-between"><dt class="text-cream/70">GST ${BUSINESS.gst_percent}%</dt><dd>${inr(gst)}</dd></div><div class="flex justify-between"><dt class="text-cream/70">Delivery</dt><dd class="text-[#9FD3D6]">Included</dd></div>
-      <div class="flex justify-between items-end pt-3 border-t border-cream/10"><dt class="font-semibold">Total</dt><dd class="font-display text-[34px] leading-none">${inr(total)}</dd></div>
-      <div class="flex justify-between text-[#E9B48F]"><dt>${BUSINESS.advance_percent}% advance</dt><dd class="font-semibold">${inr(ceil2(total * .2))}</dd></div></dl>
-    <button id="addAll" class="btn btn-copper w-full mt-6"><i data-lucide="shopping-bag"></i> Add ${qty} ${unit} to bag</button>
-    <a href="${productUrl(p)}${v ? '&v=' + v.id : ''}" class="btn w-full mt-2 border border-cream/25 hover:bg-cream/10">View stone</a>
-    <p class="text-[12px] text-cream/50 mt-4">Estimates only. For stairs, skirting and countertops, send us your drawing on WhatsApp.</p>`;
-  $('#addAll').onclick = () => { bag.add(p.slug, v ? v.id : 0, qty); toast(`Added ${qty} ${unit} to your bag`); };
+  const t = tile, area = areas.reduce((s, a) => s + sqftOf(a), 0), e = estimate(t, area);
+  const sub = round2(e.qty * t.price), gst = round2(sub * BUSINESS.gst_percent / 100), total = round2(sub + gst);
+  const row = (dt, dd, cls = '') => `<div class="flex justify-between gap-3 ${cls}"><dt class="text-cream/70">${dt}</dt><dd class="num text-right">${dd}</dd></div>`;
+  const per = areas.map(a => { const x = estimate(t, sqftOf(a)); return `<li class="flex justify-between gap-3"><span class="truncate">${esc(a.name)}</span><span class="num text-cream/70 shrink-0">${n(sqftOf(a), 1)} sq ft${hasPieces(t) ? ` · ${n(x.pieces, 0)} pcs` : ''}</span></li>`; }).join('');
+  const qtyLabel = `${n(e.qty, 0)} ${t.unit === 'box' ? (e.qty === 1 ? 'box' : 'boxes') : 'sq ft'}`;
+  $('#out').innerHTML = `<p class="text-[12px] uppercase tracking-[.16em] text-cream/60">Your estimate</p>
+    <div class="flex gap-3 items-center mt-2"><img src="${t.img}" alt="" class="w-14 h-14 rounded-xl object-cover"><div class="min-w-0"><h2 class="font-display text-[22px] leading-tight truncate">${esc(t.name)}</h2>
+      <p class="text-cream/60 text-[12.5px]">${inr(t.price)} / ${t.unit}${t.unit === 'box' ? ' · ' + boxLine(t) : ''}</p></div></div>
+    ${t.unit === 'box' ? `<div class="mt-5 rounded-2xl bg-cream/[.07] p-4 grid ${hasPieces(t) ? 'grid-cols-2' : 'grid-cols-1'} gap-3">
+        <div><p class="font-display text-[40px] leading-none num">${n(e.qty, 0)}</p><p class="text-[12.5px] text-cream/60 mt-1">${e.qty === 1 ? 'box' : 'boxes'} to order</p></div>
+        ${hasPieces(t) ? `<div class="border-l border-cream/10 pl-3"><p class="font-display text-[40px] leading-none num">${n(e.got, 0)}</p><p class="text-[12.5px] text-cream/60 mt-1">pieces in total</p></div>` : ''}</div>` : ''}
+    <dl class="mt-5 space-y-2.5 text-[14px]">
+      ${row('Area to tile', n(area, 1) + ' sq ft')}
+      ${row(`+ ${waste}% extra`, n(Math.ceil(e.need), 0) + ' sq ft')}
+      ${hasPieces(t) ? row('Pieces needed', `${n(e.pieces, 0)} <span class="text-cream/50">× ${n(t.piece_area, 3)} sq ft</span>`) : ''}
+      ${row('<span class="text-cream font-semibold">Order</span>', `<b>${qtyLabel}</b>`)}
+      ${hasPieces(t) ? row('You get', `${n(e.got, 0)} pcs · ${n(e.cover, 1)} sq ft`) + row('Spare pieces', `<span class="text-[#9FD3D6]">${n(e.spare, 0)}</span>`) : t.unit === 'box' ? row('Covers', n(e.cover, 1) + ' sq ft') : ''}
+      ${row('Tiles', inr(sub), 'pt-3 border-t border-cream/10')}
+      ${row(`GST ${BUSINESS.gst_percent}%`, inr(gst))}
+      ${row('Delivery', '<span class="text-[#9FD3D6]">Included</span>')}
+      <div class="flex justify-between items-end pt-3 border-t border-cream/10"><dt class="font-semibold">Total</dt><dd class="font-display text-[34px] leading-none num">${inr(total)}</dd></div>
+      <div class="flex justify-between text-[#E9B48F]"><dt>${BUSINESS.advance_percent}% advance</dt><dd class="font-semibold num">${inr(ceil2(total * BUSINESS.advance_percent / 100))}</dd></div></dl>
+    <details class="mt-5 rounded-2xl bg-cream/[.05] px-4 py-3 text-[13px]"><summary class="cursor-pointer font-semibold">By area (${areas.length})</summary><ul class="mt-3 space-y-1.5">${per}</ul></details>
+    <button id="addAll" class="btn btn-copper w-full mt-6" ${e.qty > 0 ? '' : 'disabled'}><i data-lucide="shopping-bag"></i> Add ${qtyLabel} to bag</button>
+    <a href="product.html?slug=${t.slug}" class="btn w-full mt-2 border border-cream/25 hover:bg-cream/10">View tile</a>
+    <p class="text-[12px] text-cream/50 mt-4">Estimates only. Buy all boxes in one order so the shade (batch) matches. For stairs, skirting and countertops, send us your drawing on WhatsApp.</p>`;
+  $('#mbar').innerHTML = `<div class="min-w-0 flex-1"><p class="text-[12px] text-cream/60 truncate">${esc(t.name)}</p><p class="font-semibold num">${qtyLabel}${hasPieces(t) ? ` · ${n(e.got, 0)} pcs` : ''} · ${inr(total)}</p></div>
+    <button class="btn btn-copper !h-11 !px-5" onclick="document.getElementById('addAll').click()"><i data-lucide="shopping-bag"></i> Add</button>`;
+  $('#addAll').onclick = () => toast(`Added ${qtyLabel} of ${t.name} to your bag`);
   icons();
 }
-$('#rooms').addEventListener('input', e => { const t = e.target; if (t.dataset.k) { rooms[t.dataset.i][t.dataset.k] = t.dataset.k === 'name' ? t.value : +t.value || 0; calc(); } });
-$('#rooms').addEventListener('click', e => { const b = e.target.closest('[data-del]'); if (b && rooms.length > 1) { rooms.splice(+b.dataset.del, 1); renderRooms(); calc(); } });
-$('#addRoom').onclick = () => { rooms.push({ name: 'Room ' + (rooms.length + 1), l: 10, w: 10, minus: 0 }); renderRooms(); calc(); };
-$('#stones').addEventListener('click', e => { const b = e.target.closest('[data-pick]'); if (b) { p = bySlug(b.dataset.pick); sel = selFromVariant(defaultVariant(p)); renderStones(); calc(); } });
-$('#waste').onchange = calc;
-renderRooms(); renderStones(); calc();
+
+const all = () => { renderAreas(); renderTiles(); renderBox(); renderLayout(); calc(); };
+
+/* ---------- events ---------- */
+$('#areas').addEventListener('input', e => {
+  const t = e.target, k = t.dataset.k; if (!k) return;
+  areas[t.dataset.i][k] = k === 'name' ? t.value : +t.value || 0;
+  const label = t.closest('.rounded-2xl').querySelector('.text-ink-500.num'); if (label) label.textContent = n(sqftOf(areas[t.dataset.i]), 1) + ' sq ft';
+  renderLayout(); calc();
+});
+$('#areas').addEventListener('click', e => {
+  const d = e.target.closest('[data-del]'), ty = e.target.closest('[data-type]');
+  if (d && areas.length > 1) { areas.splice(+d.dataset.del, 1); all(); }
+  if (ty) { const a = areas[ty.dataset.i]; if (ty.dataset.type === 'area' && a.type !== 'area') a.l = sqftOf(a); a.type = ty.dataset.type; if (a.type === 'wall' && !a.w) a.w = 7; all(); }
+});
+$('#addFloor').onclick = () => { areas.push({ type: 'floor', name: 'Room ' + (areas.length + 1), l: 10, w: 10, minus: 0 }); all(); };
+$('#addWall').onclick = () => { areas.push({ type: 'wall', name: 'Wall ' + (areas.length + 1), l: 10, w: 7, minus: 0 }); all(); };
+$('#waste').addEventListener('click', e => { const b = e.target.closest('[data-waste]'); if (b) { waste = +b.dataset.waste; renderAreas(); calc(); } });
+$('#filters').addEventListener('click', e => { const b = e.target.closest('[data-filter]'); if (b) { filter = b.dataset.filter; renderTiles(); } });
+$('#tiles').addEventListener('click', e => { const b = e.target.closest('[data-pick]'); if (b) { tile = TILES.find(t => t.slug === b.dataset.pick); history.replaceState(null, '', '?tile=' + tile.slug); renderTiles(); renderBox(); renderLayout(); calc(); } });
+$('#boxSec').addEventListener('input', e => { if (e.target.id === 'convQty') { conv.qty = Math.max(0, +e.target.value || 0); const pos = e.target.selectionStart; renderBox(); const i = $('#convQty'); i.focus(); try { i.setSelectionRange(pos, pos); } catch (_) {} } });
+$('#boxSec').addEventListener('click', e => { const b = e.target.closest('[data-cu]'); if (b) { conv.unit = b.dataset.cu; renderBox(); } });
+all();
 </script>
 </body>
 </html>

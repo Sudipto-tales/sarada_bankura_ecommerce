@@ -363,6 +363,7 @@ final class OrderService
                 'unit' => ($v['unit'] ?? null) ?: ($p['unit'] ?: null),
                 'quantity' => $qty,
                 'unit_price' => $price,
+                'pack_note' => \App\Services\Catalog\BoxContents::note($pid, $vid, $qty),
                 'discount_amount' => $lineDisc,
                 'line_total' => round(max(0.0, $gross - $lineDisc), 2),
                 'hsn_code' => $hsn !== '' ? $hsn : null,

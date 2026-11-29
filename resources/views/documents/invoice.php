@@ -59,7 +59,7 @@ include __DIR__ . '/_head.php';
       <?php foreach ($items as $i => $it): ?>
         <tr>
           <td class="muted"><?= str_pad((string) ($i + 1), 2, '0', STR_PAD_LEFT) ?></td>
-          <td><b><?= e((string) $it['product_name']) ?></b><small><?= e(implode(' · ', array_filter([$it['variant_name'], $it['sku']]))) ?><?= (float) $it['discount_amount'] > 0 ? ' · discount ₹' . Money::format($it['discount_amount']) : '' ?></small></td>
+          <td><b><?= e((string) $it['product_name']) ?></b><small><?= e(implode(' · ', array_filter([$it['variant_name'], $it['sku'], !empty($it['pack_note']) ? '(' . $it['pack_note'] . ')' : null]))) ?><?= (float) $it['discount_amount'] > 0 ? ' · discount ₹' . Money::format($it['discount_amount']) : '' ?></small></td>
           <td class="muted"><?= e((string) ($it['hsn_code'] ?? '')) ?></td>
           <td class="r num"><?= $qty($it['quantity']) ?> <?= e((string) $it['unit']) ?></td>
           <td class="r num"><?= Money::format($it['unit_price']) ?></td>

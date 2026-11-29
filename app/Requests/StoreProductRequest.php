@@ -17,6 +17,8 @@ class StoreProductRequest extends FormRequest
             'price' => 'nullable|numeric',
             'compare_at_price' => 'nullable|numeric',
             'cost_price' => 'nullable|numeric',
+            'pieces_per_box' => 'nullable|integer|min:1|max:999',
+            'piece_area' => 'nullable|numeric|min:0.0001',
             'meta_description' => 'nullable|max:500',
         ];
     }

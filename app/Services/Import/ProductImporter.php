@@ -2,6 +2,7 @@
 
 namespace App\Services\Import;
 
+use App\Services\Catalog\BoxContents;
 use App\Controllers\Admin\CatalogController;
 use App\Services\Inventory\InventoryException;
 use App\Services\Inventory\InventoryService as Inv;
@@ -71,6 +72,8 @@ final class ProductImporter
             $c('unit', 'Pricing', 'Selling unit — must match a unit symbol (see Lookups).', 'sq ft'),
             $c('pack_qty', 'Pricing', 'Box contents quantity.', '10.76'),
             $c('pack_unit', 'Pricing', 'Unit of the box contents.', 'sq ft'),
+            $c('pieces_per_box', 'Pricing', 'Tiles in one box (whole number). With piece_area, sq ft per box is worked out.', '4'),
+            $c('piece_area', 'Pricing', 'Sq ft of one tile. Blank = worked out from attr:slab_size (e.g. 600 × 600 mm).', '3.875'),
             $c('is_enquiry_only', 'Flags', 'yes / no. Blank = no.', 'no'),
             $c('show_price', 'Flags', 'yes / no. Blank = yes.', 'yes'),
             $c('is_featured', 'Flags', 'yes / no. Blank = no.', 'yes'),
@@ -423,6 +426,34 @@ final class ProductImporter
                 $errors[] = ucfirst(str_replace('_', ' ', $k)) . ' "' . $v . '" is not a known unit (' . implode(', ', $this->lk['unitList']) . ').';
             } else {
                 $pricing[$k] = $u;
+            }
+        }
+
+        foreach (['pieces_per_box', 'piece_area'] as $k) {
+            if (($v = $cell($k)) === null) {
+                continue;
+            }
+            if ($v === self::CLEAR) {
+                $pricing[$k] = null;
+                continue;
+            }
+            $n = self::number($v);
+            if ($n === null) {
+                $errors[] = ucfirst(str_replace('_', ' ', $k)) . ' "' . $v . '" is not a valid number.';
+            } else {
+                $pricing[$k] = $n;
+            }
+        }
+        if (($pricing['pieces_per_box'] ?? null) !== null && !array_key_exists('piece_area', $pricing)) {
+            $fromSize = BoxContents::pieceAreaFromSize($cell('attr:slab_size'));
+            if ($fromSize !== null) {
+                $pricing['piece_area'] = $fromSize;
+            }
+        }
+        if (array_key_exists('pieces_per_box', $pricing) || array_key_exists('piece_area', $pricing)) {
+            [, $boxError] = BoxContents::normalise(['pieces_per_box' => $pricing['pieces_per_box'] ?? null, 'piece_area' => $pricing['piece_area'] ?? null]);
+            if ($boxError !== null) {
+                $errors[] = $boxError;
             }
         }
 
@@ -860,16 +891,15 @@ final class ProductImporter
         // Pricing: merge provided columns into the existing row.
         if ($d['pricing'] || !DB::table('product_pricing')->where('product_id', $pid)->exists()) {
             $existing = DB::table('product_pricing')->where('product_id', $pid)->first();
-            $base = ['price' => null, 'compare_at_price' => null, 'cost_price' => null, 'currency' => 'INR', 'unit' => null, 'pack_qty' => null, 'pack_unit' => null];
+            $base = ['price' => null, 'compare_at_price' => null, 'cost_price' => null, 'currency' => 'INR', 'unit' => null, 'pack_qty' => null, 'pack_unit' => null, 'pieces_per_box' => null, 'piece_area' => null];
             if ($existing) {
                 foreach ($base as $k => $_) {
                     $base[$k] = is_array($existing) ? $existing[$k] : $existing->getAttribute($k);
                 }
             }
             $merged = array_merge($base, $d['pricing']);
-            if ($merged['pack_qty'] === null) {
-                $merged['pack_unit'] = null;
-            }
+            [$box] = BoxContents::normalise($merged);
+            $merged = array_merge($merged, $box);
             DB::table('product_pricing')->where('product_id', $pid)->delete();
             DB::table('product_pricing')->insert($merged + ['product_id' => $pid]);
         }

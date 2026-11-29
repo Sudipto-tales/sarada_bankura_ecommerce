@@ -20,6 +20,8 @@ $off = $v ? $v['off'] : $pricing['off'];
 $unit = ($v['unit'] ?? '') ?: ($pricing['unit'] ?: 'unit');
 $packQty = $v['pack_qty'] ?? $pricing['pack_qty'];
 $packUnit = ($v['pack_unit'] ?? '') ?: $pricing['pack_unit'];
+$pieces = $v ? ($v['pieces_per_box'] ?? null) : ($pricing['pieces_per_box'] ?? null);
+$pieceArea = $v ? ($v['piece_area'] ?? null) : ($pricing['piece_area'] ?? null);
 $minQty = $v['min_qty'] ?? $pricing['min_qty'];
 $step = $pricing['step'] ?? 1.0;
 $qty = max((float) ($minQty ?? 0), $step, 1.0);
@@ -208,6 +210,7 @@ $crumbs = array_values(array_filter([
               <button type="button" class="w-12 h-12 grid place-items-center" data-qty="1" aria-label="More"><?= store_icon('plus') ?></button>
             </div>
             <p id="qtyHelp" class="text-[11.5px] text-ink-400 mt-1" data-min-help<?= $minQty ? '' : ' hidden' ?>>Minimum <span data-min><?= e($num($minQty ?? 0)) ?></span> <?= e($unit) ?></p>
+            <p class="text-[12px] text-ink-500 mt-1" data-box-note<?= $pieces ? '' : ' hidden' ?>><?php if ($pieces): ?>= <?= e($num($qty * $pieces)) ?> pieces · <?= e($num(round($qty * (float) $packQty, 2))) ?> sq ft<?php endif; ?></p>
           </div>
           <div class="text-right"><p class="text-[12px] text-ink-400">Line total</p><p class="font-display text-[26px] leading-tight" data-line><?= e(store_inr($line)) ?></p>
             <p class="text-[12px] text-ink-400"><?php if ($gstLine): ?>+ GST <span data-gst><?= e(store_inr($gst)) ?></span> · <?php endif; ?><?= e($num($advance_percent)) ?>% advance <span data-advance><?= e(store_inr($advance)) ?></span></p></div>
@@ -367,6 +370,8 @@ $crumbs = array_values(array_filter([
           <div class="flex justify-between gap-4 py-2.5" data-spec="<?= e($g['name']) ?>" data-base=""<?= $ov === null ? ' hidden' : '' ?>><dt class="text-ink-500"><?= e($g['name']) ?></dt><dd class="font-semibold text-right"><span data-spec-value><?= e((string) $ov) ?></span><span data-spec-sel class="text-[10.5px] font-bold uppercase tracking-wide text-teal bg-teal-50 rounded px-1.5 py-0.5 ml-1">selected</span></dd></div>
           <?php endforeach; ?>
           <div class="flex justify-between gap-4 py-2.5"><dt class="text-ink-500">Sold by</dt><dd class="font-semibold text-right"><span data-unit><?= e($unit) ?></span><span data-pack-spec<?= $packQty && $packUnit ? '' : ' hidden' ?>> (<span data-pack-qty><?= e($num($packQty ?? 0)) ?></span> <?= e($packUnit) ?> each)</span></dd></div>
+          <div class="flex justify-between gap-4 py-2.5" data-pieces-spec<?= $pieces ? '' : ' hidden' ?>><dt class="text-ink-500">Pieces per box</dt><dd class="font-semibold text-right" data-pieces-text><?= $pieces ? e($pieces . ' pcs × ' . $num($pieceArea) . ' sq ft') : '' ?></dd></div>
+          <div class="flex justify-between gap-4 py-2.5" data-cover-spec<?= $pieces ? '' : ' hidden' ?>><dt class="text-ink-500">Coverage per box</dt><dd class="font-semibold text-right" data-cover-text><?= $pieces ? e(number_format((float) $packQty, 2) . ' sq ft') : '' ?></dd></div>
           <?php if ($brand): ?><div class="flex justify-between gap-4 py-2.5"><dt class="text-ink-500">Brand</dt><dd class="font-semibold text-right"><?= e($brand['name']) ?><?php if (($brand['country'] ?? '') !== ''): ?> <span class="text-ink-400 font-normal">· <?= e((string) $brand['country']) ?></span><?php endif; ?></dd></div><?php endif; ?>
         </dl>
       </article>
@@ -436,12 +441,14 @@ endif; ?>
     'variants' => array_map(fn ($x) => [
         'id' => $x['id'], 'sku' => $x['sku'], 'title' => $x['title'], 'price' => $x['price'], 'compare' => $x['compare'], 'off' => $x['off'],
         'unit' => $x['unit'] ?: $unit, 'pack_qty' => $x['pack_qty'], 'pack_unit' => $x['pack_unit'], 'min_qty' => $x['min_qty'],
+        'pieces_per_box' => $x['pieces_per_box'], 'piece_area' => $x['piece_area'],
         'active' => $x['active'], 'values' => (object) $x['values'], 'images' => $x['images'],
     ], $variants),
     'groups' => array_map(fn ($g) => ['id' => $g['id'], 'values' => array_map(fn ($ov) => ['id' => $ov['id'], 'value' => $ov['value']], $g['values'])], $groups),
     'overrides' => (object) $overrides,
     'shots' => array_map(fn ($g) => ['full' => base_url($g['full']), 'alt' => $g['alt'] !== '' ? $g['alt'] : $p['name']], $gallery),
     'price' => $setMode ? $price : $pricing['price'], 'unit' => $unit, 'pack_qty' => $setMode ? null : $pricing['pack_qty'], 'pack_unit' => $pricing['pack_unit'],
+    'pieces_per_box' => $setMode ? null : $pricing['pieces_per_box'], 'piece_area' => $setMode ? null : $pricing['piece_area'],
     'min_qty' => $setMode ? null : $pricing['min_qty'], 'step' => $step,
     'gst' => $gstLine ? $gst_rate : 0, 'advance' => $advance_percent,
     'wa' => store_wa_number(),
