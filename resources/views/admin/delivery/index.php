@@ -82,10 +82,9 @@ $sheetOrder = $sheet['order'] ?? null;
           <div class="mt-3 flex gap-3"><i data-lucide="map-pin" class="w-4 h-4 text-muted shrink-0 mt-0.5"></i><div class="text-[14px] leading-snug"><?= implode('<br>', array_map('e', $o['address'])) ?></div></div>
           <?php endif; ?>
           <?php if ($o['note'] !== ''): ?><p class="mt-2 text-[12.5px] text-muted flex gap-3"><i data-lucide="message-square-text" class="w-4 h-4 shrink-0"></i><?= e($o['note']) ?></p><?php endif; ?>
-          <div class="mt-3 grid grid-cols-3 gap-2">
+          <div class="mt-3 grid grid-cols-2 gap-2">
             <a class="dl-btn dl-btn-ghost !h-11 !text-[13px] !px-2" href="tel:<?= e($tel) ?>"><i data-lucide="phone"></i>Call</a>
             <a class="dl-btn dl-btn-ghost !h-11 !text-[13px] !px-2" href="https://wa.me/<?= e($wa) ?>" target="_blank" rel="noopener"><i data-lucide="message-circle"></i>WhatsApp</a>
-            <a class="dl-btn dl-btn-ghost !h-11 !text-[13px] !px-2" href="https://www.google.com/maps/search/?api=1&amp;query=<?= e(rawurlencode($o['map'])) ?>" target="_blank" rel="noopener"><i data-lucide="navigation"></i>Map</a>
           </div>
           <ul class="mt-3 rounded-2xl bg-white border border-line divide-y divide-line">
             <?php foreach ($o['items'] as $it): ?>
