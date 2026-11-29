@@ -36,40 +36,40 @@ $sheetOrder = $sheet['order'] ?? null;
 <script src="https://unpkg.com/lucide@0.544.0/dist/umd/lucide.min.js"></script>
 </head>
 <body class="dlv min-h-screen<?= $sheetOrder ? ' dl-locked' : '' ?>">
-<div class="max-w-[480px] mx-auto min-h-screen flex flex-col pb-[env(safe-area-inset-bottom)]">
+<div class="max-w-[480px] md:max-w-3xl lg:max-w-6xl mx-auto min-h-screen flex flex-col pb-[env(safe-area-inset-bottom)]">
 
-  <header class="sticky top-0 z-20 bg-sand/95 backdrop-blur px-4 pt-4 pb-3">
-    <div class="flex items-center gap-3">
+  <header class="sticky top-0 z-20 bg-sand/95 backdrop-blur px-4 lg:px-8 pt-4 lg:pt-6 pb-3 lg:pb-4 lg:grid lg:grid-cols-[440px_1fr] lg:gap-x-6 lg:items-center">
+    <div class="flex items-center gap-3 lg:col-span-2">
       <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-yellow-300 to-amber-500 grid place-items-center text-amber-950"><i data-lucide="truck" class="w-5 h-5"></i></div>
       <div class="min-w-0 flex-1"><p class="font-extrabold text-[17px] leading-tight">Hi, <?= e($first((string) $me['name'])) ?></p><p class="text-[12px] text-muted"><?= e($todayLabel) ?></p></div>
       <a class="dl-ico !w-10 !h-10" aria-label="Refresh" href="<?= e($url(['tab' => $tab])) ?>"><i data-lucide="refresh-cw"></i></a>
       <form method="post" action="<?= route('admin.logout') ?>"><?= csrf_field() ?><button class="dl-ico !w-10 !h-10" aria-label="Log out" type="submit"><i data-lucide="log-out"></i></button></form>
     </div>
-    <div class="mt-3 grid grid-cols-3 gap-2">
+    <div class="mt-3 grid grid-cols-3 gap-2 lg:col-start-2 lg:row-start-2 lg:w-[420px] lg:justify-self-end">
       <div class="dl-panel rounded-2xl px-3 py-2.5"><p class="font-extrabold text-[20px] leading-none dl-num"><?= count($orders) ?></p><p class="text-[11px] text-muted mt-1">to deliver</p></div>
       <div class="dl-panel rounded-2xl px-3 py-2.5"><p class="font-extrabold text-[20px] leading-none dl-num text-[#1f7a4d]"><?= $doneCount ?></p><p class="text-[11px] text-muted mt-1">done today</p></div>
       <div class="dl-panel rounded-2xl px-3 py-2.5"><p class="font-extrabold text-[20px] leading-none dl-num<?= $toCollect > 0 ? ' text-[#a35d12]' : '' ?>"><?= e($inr($toCollect)) ?></p><p class="text-[11px] text-muted mt-1">to collect</p></div>
     </div>
-    <nav class="mt-3 flex gap-1 p-1 rounded-2xl bg-[#e4dac7]" role="tablist">
+    <nav class="mt-3 flex gap-1 p-1 rounded-2xl bg-[#e4dac7] lg:col-start-1 lg:row-start-2" role="tablist">
       <?php foreach ([['todo', 'To deliver', 'map-pin', count($orders)], ['load', 'Load list', 'package', null], ['done', 'Delivered', 'circle-check', null]] as [$k, $l, $ic, $c]): ?>
       <a class="dl-tab" role="tab" aria-selected="<?= $tab === $k ? 'true' : 'false' ?>" href="<?= e($url(['tab' => $k])) ?>"><i data-lucide="<?= $ic ?>" class="w-4 h-4"></i><?= $l ?><?php if ($c !== null): ?> <span class="dl-badge bg-ink text-white !px-1.5 !py-0.5"><?= (int) $c ?></span><?php endif; ?></a>
       <?php endforeach; ?>
     </nav>
   </header>
 
-  <main class="flex-1 px-4 pb-8 space-y-3">
+  <main class="flex-1 px-4 lg:px-8 pb-8 space-y-3 md:space-y-0 md:grid md:grid-cols-2 xl:grid-cols-3 md:gap-4 md:items-start md:content-start">
     <?php foreach (['error' => 'bg-red-50 text-[#a3401f]', 'warning' => 'bg-amber-100 text-amber-900'] as $k => $cls): if (isset($flash[$k]) && !$sheetOrder): ?>
-      <p class="rounded-2xl px-4 py-3 text-[13.5px] font-semibold <?= $cls ?>" role="alert"><?= e($flash[$k]) ?></p>
+      <p class="md:col-span-full rounded-2xl px-4 py-3 text-[13.5px] font-semibold <?= $cls ?>" role="alert"><?= e($flash[$k]) ?></p>
     <?php endif; endforeach; ?>
 
     <?php if ($tab === 'todo'): ?>
-      <?php if ($newCount > 0): ?><p class="rounded-2xl px-4 py-3 text-[13.5px] font-semibold bg-mint text-[#1f6a45] flex gap-2 items-center" role="status"><i data-lucide="bell-ring" class="w-4 h-4"></i><?= $newCount ?> new order<?= $newCount === 1 ? '' : 's' ?> given to you</p><?php endif; ?>
+      <?php if ($newCount > 0): ?><p class="md:col-span-full rounded-2xl px-4 py-3 text-[13.5px] font-semibold bg-mint text-[#1f6a45] flex gap-2 items-center" role="status"><i data-lucide="bell-ring" class="w-4 h-4"></i><?= $newCount ?> new order<?= $newCount === 1 ? '' : 's' ?> given to you</p><?php endif; ?>
       <?php if (!$orders): ?>
-        <div class="dl-panel rounded-[22px] p-8 text-center mt-2"><div class="w-14 h-14 mx-auto rounded-2xl bg-mint grid place-items-center text-[#1f7a4d]"><i data-lucide="party-popper"></i></div>
+        <div class="md:col-span-full dl-panel rounded-[22px] p-8 text-center mt-2"><div class="w-14 h-14 mx-auto rounded-2xl bg-mint grid place-items-center text-[#1f7a4d]"><i data-lucide="party-popper"></i></div>
           <h2 class="font-extrabold text-[18px] mt-3">Nothing to deliver</h2><p class="text-[13.5px] text-muted mt-1">The office will assign new orders here.</p></div>
       <?php else: ?>
         <?php foreach ([['Earlier — still to deliver', array_filter($orders, fn($o) => $o['late'])], ['Today', array_filter($orders, fn($o) => !$o['late'])]] as [$gLabel, $group]): if (!$group) continue; ?>
-        <p class="text-[11px] font-extrabold tracking-[.08em] uppercase text-muted pt-2"><?= e($gLabel) ?> · <?= count($group) ?></p>
+        <p class="md:col-span-full text-[11px] font-extrabold tracking-[.08em] uppercase text-muted pt-2"><?= e($gLabel) ?> · <?= count($group) ?></p>
         <?php foreach ($group as $o): $tel = preg_replace('/[^\d+]/', '', $o['phone']) ?? ''; $wa = preg_replace('/\D/', '', $o['phone']) ?? ''; if (strlen($wa) === 10) { $wa = '91' . $wa; } ?>
         <article class="dl-panel rounded-[22px] p-4" id="o<?= $o['id'] ?>">
           <div class="flex items-start gap-2">
@@ -111,11 +111,11 @@ $sheetOrder = $sheet['order'] ?? null;
       <?php endif; ?>
 
     <?php elseif ($tab === 'load'): ?>
-      <div class="dl-panel rounded-[22px] p-4" data-load-list="<?= e($today) ?>">
+      <div class="md:col-span-full dl-panel rounded-[22px] p-4" data-load-list="<?= e($today) ?>">
         <div class="flex items-center justify-between gap-2"><div><h2 class="font-extrabold text-[17px]">Load for today</h2><p class="text-[12.5px] text-muted"><?= count($lead) ?> order<?= count($lead) === 1 ? '' : 's' ?> · tick each item as it goes on the vehicle</p></div>
           <span class="dl-badge bg-stone-200 text-stone-700" data-load-count><?= count($load) ?> items</span></div>
         <?php if (!$load): ?><p class="text-[13.5px] text-muted mt-4">Nothing to load — no orders where you’re the lead today.</p><?php endif; ?>
-        <ul class="mt-3 space-y-2">
+        <ul class="mt-3 space-y-2 lg:space-y-0 lg:grid lg:grid-cols-2 lg:gap-2">
           <?php foreach ($load as $row): ?>
           <li><label class="dl-load flex items-start gap-3 rounded-2xl bg-white border border-line p-3 cursor-pointer">
             <input type="checkbox" class="mt-1 w-5 h-5 accent-[#1f7a4d]" data-load="<?= e($row['key']) ?>">
@@ -129,11 +129,11 @@ $sheetOrder = $sheet['order'] ?? null;
 
     <?php else: ?>
       <?php $takenBy = []; foreach ($taken as $tp) { $takenBy[(int) $tp['order_id']][] = $tp; } $cashT = array_sum(array_map(fn($p) => $p['method'] === 'cash' ? (float) $p['amount'] : 0, $taken)); $upiT = array_sum(array_map(fn($p) => $p['method'] === 'upi' ? (float) $p['amount'] : 0, $taken)); ?>
-      <div class="dl-panel rounded-[22px] p-4 mt-2 flex items-center gap-3"><div class="w-10 h-10 rounded-xl bg-mint text-[#1f7a4d] grid place-items-center shrink-0"><i data-lucide="wallet" class="w-5 h-5"></i></div>
+      <div class="md:col-span-full dl-panel rounded-[22px] p-4 mt-2 flex items-center gap-3"><div class="w-10 h-10 rounded-xl bg-mint text-[#1f7a4d] grid place-items-center shrink-0"><i data-lucide="wallet" class="w-5 h-5"></i></div>
         <div class="min-w-0 flex-1"><p class="text-[12px] text-muted">Received today</p><p class="font-extrabold text-[20px] leading-tight dl-num"><?= e($inr($cashT + $upiT)) ?></p></div>
         <div class="text-right text-[12px] text-muted dl-num">Cash <?= e($inr($cashT)) ?><br>UPI <?= e($inr($upiT)) ?></div></div>
-      <p class="text-[11px] font-extrabold tracking-[.08em] uppercase text-muted pt-2">Today · <?= count($done) ?></p>
-      <?php if (!$done): ?><div class="dl-panel rounded-[22px] p-6 text-center text-[13.5px] text-muted">Nothing marked yet today.</div><?php endif; ?>
+      <p class="md:col-span-full text-[11px] font-extrabold tracking-[.08em] uppercase text-muted pt-2">Today · <?= count($done) ?></p>
+      <?php if (!$done): ?><div class="md:col-span-full dl-panel rounded-[22px] p-6 text-center text-[13.5px] text-muted">Nothing marked yet today.</div><?php endif; ?>
       <?php foreach ($done as $d): $ok = $d['outcome'] === 'delivered'; ?>
       <article class="dl-panel rounded-[20px] p-4">
         <div class="flex items-start gap-3"><div class="w-10 h-10 rounded-xl <?= $ok ? 'bg-mint text-[#1f7a4d]' : 'bg-orange-50 text-[#a3401f]' ?> grid place-items-center shrink-0"><i data-lucide="<?= $ok ? 'circle-check' : 'circle-x' ?>" class="w-5 h-5"></i></div>
@@ -150,8 +150,8 @@ $sheetOrder = $sheet['order'] ?? null;
 
 <?php if ($sheetOrder): $o = $sheetOrder; $isDeliver = $sheet['kind'] === 'deliver'; ?>
 <a class="fixed inset-0 z-30 bg-black/35" href="<?= e($url()) ?>" aria-label="Close" data-sheet-close></a>
-<section class="fixed inset-x-0 bottom-0 z-40 max-w-[480px] mx-auto bg-cream rounded-t-[28px] p-5 pb-[calc(20px+env(safe-area-inset-bottom))] max-h-[92vh] overflow-y-auto" role="dialog" aria-modal="true">
-  <div class="w-10 h-1.5 rounded-full bg-stone-300 mx-auto -mt-1 mb-4"></div>
+<section class="fixed inset-x-0 bottom-0 md:bottom-auto md:top-1/2 md:-translate-y-1/2 z-40 max-w-[480px] md:max-w-[520px] mx-auto bg-cream rounded-t-[28px] md:rounded-[28px] p-5 md:p-6 pb-[calc(20px+env(safe-area-inset-bottom))] max-h-[92vh] md:max-h-[88vh] overflow-y-auto md:shadow-2xl" role="dialog" aria-modal="true">
+  <div class="w-10 h-1.5 rounded-full bg-stone-300 mx-auto -mt-1 mb-4 md:hidden"></div>
   <div class="flex items-start gap-3"><div class="min-w-0 flex-1"><h2 class="font-extrabold text-[20px] leading-tight"><?= $isDeliver ? 'Mark delivered' : 'Can’t deliver' ?></h2><p class="text-[13px] text-muted dl-num"><?= e($o['number']) ?> · <?= e($o['name']) ?></p></div>
     <a class="dl-ico !w-10 !h-10" href="<?= e($url()) ?>" aria-label="Close"><i data-lucide="x"></i></a></div>
   <?php if (isset($flash['error'])): ?><p class="mt-4 rounded-2xl px-4 py-3 text-[13.5px] font-semibold bg-red-50 text-[#a3401f]" role="alert"><?= e($flash['error']) ?></p><?php endif; ?>
