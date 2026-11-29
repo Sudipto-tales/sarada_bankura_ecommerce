@@ -1,6 +1,6 @@
 # Delivery screen (delivery boys)
 
-**PR 1 built (branch `feature/delivery-access`): migration 000023, Delivery role, delivery-only lock, lead + helpers + date at dispatch, reassign. PRs 2–4 next.** Final plan agreed with the owner 2026-11-29. Design reference: `html/admin/delivery.html`
+**PRs 1–2 built** (`feature/delivery-access`: migration 000023, Delivery role, delivery-only lock, lead + helpers + date at dispatch, reassign; `feature/delivery-screen`: `/admin/delivery` with To deliver / Load list / Delivered, code check, can't deliver, optional photos, attempts + photos on the order page). **Next: PR 3 money at the door, PR 4 notifications + filters.** Final plan agreed with the owner 2026-11-29. Design reference: `html/admin/delivery.html`
 (`?tab=todo|load|done`, `?sheet=deliver` / `?sheet=deliver&otp=wrong` / `?sheet=fail`, `?empty=1`;
 demo delivery code `123456`).
 
@@ -98,7 +98,7 @@ Couriers keep working as today (courier name + tracking at dispatch).
 | --- | --- |
 | **To deliver** | His dispatched orders planned for **today** (IST) only, plus earlier days' orders still not delivered. Card: order number, customer, address + landmark, office note, Call / WhatsApp / Map, items (qty, unit, pieces), "Collect ₹X" or "Fully paid", earlier failed tries |
 | **Load list** | Every product across **today's** orders added up (e.g. "Ivory Cream 600×600 · Polished — 37 boxes, 148 pcs") with which order each part is for, and a tick per item. Ticks are kept in the phone only (localStorage), not in the database |
-| **Delivered** | Today only: time, money collected; header shows today's count and amount received |
+| **Delivered** | Today only: time, outcome (delivered / couldn't deliver); money collected arrives with PR 3 |
 
 **Delivered:** sheet with 6 code boxes (paste works), optional photos (up to 3). If money is due:
 Cash / UPI / Not collected, amount (prefilled with the due amount, editable, not above it), UTR for UPI. Wrong code → "Wrong code. N tries
@@ -153,3 +153,14 @@ Times and "today" use IST (project rule), computed in PHP.
 3. Money at the door: paid at once through the ledger, part payments, UPI UTR, office reversal;
    Delivery boys list with today's deliveries and amount received.
 4. Notifications: `delivery.assigned` to the boy, `delivery.failed` to the office.
+
+## As built (PR 2)
+
+- Sheets open server-side (`?deliver=ID`, `?fail=ID`) and post plain forms, so they work without JS.
+  JS adds the 6 code boxes (paste fills all), photo shrink (1600 px JPEG) and load-list ticks
+  (`localStorage` key `ms.load.<date>`).
+- Photos: inputs `photo1`..`photo3` (one file per input name, framework limit) → `MediaService`
+  private disk → `delivery_photos`. A failed photo never undoes the delivery; it shows a warning.
+- The office note on the card is `orders.notes` (the one printed on documents), never `internal_note`.
+- Styles: `.dl-*` classes in `resources/css/app.css` (kept apart from the admin `.btn` / `.field`).
+- Until PR 3 the Delivered sheet shows "Collect ₹X" but doesn't record money; the office records it.

@@ -1539,3 +1539,29 @@ tr.pm-void td{color:#a59a86}tr.pm-void b{text-decoration:line-through}
   .gs-body{max-height:calc(100vh - 230px)}
   .gs-foot span{display:none}
 }
+
+/* ==========================================================================
+   Delivery boy's phone screen (/admin/delivery · docs/delivery.md · html/admin/delivery.html)
+   Own classes (dl-*) so the admin .btn / .field / .badge styles don't leak in.
+   ========================================================================== */
+body.dlv{background:#eee6d6;color:#292923;-webkit-tap-highlight-color:transparent}
+.dlv [hidden]{display:none!important}
+.dl-locked{overflow:hidden}
+.dl-panel{background:rgba(250,247,239,.92);border:1px solid rgba(255,255,255,.95);box-shadow:0 5px 20px rgba(77,62,34,.06)}
+.dl-tab{flex:1;height:40px;border-radius:12px;font-size:13px;font-weight:700;color:#77766d;display:flex;align-items:center;justify-content:center;gap:6px}
+.dl-tab[aria-selected="true"]{background:#fff;color:#292923;box-shadow:0 1px 3px rgba(77,62,34,.12)}
+.dl-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:48px;padding:0 18px;border-radius:14px;font-weight:700;font-size:14.5px;border:0;cursor:pointer;font-family:inherit}
+.dl-btn-go{background:#1f7a4d;color:#fff}.dl-btn-go:active{background:#17603c}
+.dl-btn-ghost{background:#fff;border:1px solid #e7dece}
+.dl-btn:disabled{opacity:.4}
+.dl-ico{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;background:#fff;border:1px solid #e7dece;cursor:pointer}
+.dl-ico svg,.dl-btn svg{width:19px;height:19px}
+.dl-field{width:100%;height:48px;padding:0 14px;border-radius:14px;background:#fff;border:1px solid #e1d7c5;font-size:16px;outline:none;font-family:inherit}
+.dl-field:focus{border-color:#1f7a4d;box-shadow:0 0 0 4px rgba(31,122,77,.12)}
+.dl-otp{width:46px;height:56px;text-align:center;font-size:24px;font-weight:800;border-radius:14px;background:#fff;border:1.5px solid #e1d7c5;outline:none;font-family:inherit}
+.dl-otp:focus{border-color:#1f7a4d}
+.dl-badge{font-size:11px;font-weight:750;padding:4px 9px;border-radius:999px;white-space:nowrap}
+.dl-num{font-variant-numeric:tabular-nums}
+.dl-load.is-done{border-color:#9fd1b5;background:rgba(223,242,229,.4)}
+.dl-load.is-done .dl-load-name{text-decoration:line-through;color:#77766d}
+.dl-toast{position:fixed;z-index:50;left:50%;transform:translateX(-50%);bottom:24px;background:#292923;color:#fff;font-size:13.5px;font-weight:600;padding:12px 16px;border-radius:16px;box-shadow:0 10px 24px rgba(0,0,0,.2);transition:opacity .3s;pointer-events:none}

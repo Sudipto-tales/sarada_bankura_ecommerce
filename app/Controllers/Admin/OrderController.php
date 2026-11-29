@@ -143,6 +143,7 @@ class OrderController
             // Delivery boys (docs/delivery.md): dispatch dialog + reassign
             'deliveryStaff' => DeliveryService::deliveryStaff(),
             'deliveryHelpers' => DeliveryService::helpers($oid),
+            'deliveryAttempts' => DeliveryService::attemptsFor($oid),
             'deliveryToday' => DeliveryService::today(),
             'invoice' => DocumentService::invoiceFor($oid),
             'slip' => DB::selectOne("SELECT * FROM order_invoices WHERE order_id = ? AND document_type = 'packing_slip'", [$oid]),
