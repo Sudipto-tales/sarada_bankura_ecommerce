@@ -204,7 +204,6 @@ final class DeliveryService
                 'name' => (string) (($a['name'] ?? '') ?: $r['customer_name']),
                 'phone' => $phone,
                 'address' => $lines,
-                'map' => implode(', ', $lines),
                 'note' => (string) ($r['notes'] ?? ''),
                 'due' => round((float) $r['due_amount'], 2),
                 'attempts' => (int) $r['attempts'],

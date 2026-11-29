@@ -96,7 +96,7 @@ Couriers keep working as today (courier name + tracking at dispatch).
 
 | Tab | Shows |
 | --- | --- |
-| **To deliver** | His dispatched orders planned for **today** (IST) only, plus earlier days' orders still not delivered. Card: order number, customer, address + landmark, office note, Call / WhatsApp / Map, items (qty, unit, pieces), "Collect ₹X" or "Fully paid", earlier failed tries |
+| **To deliver** | His dispatched orders planned for **today** (IST) only, plus earlier days' orders still not delivered. Card: order number, customer, address + landmark, office note, Call / WhatsApp, items (qty, unit, pieces), "Collect ₹X" or "Fully paid", earlier failed tries |
 | **Load list** | Every product across **today's** orders added up (e.g. "Ivory Cream 600×600 · Polished — 37 boxes, 148 pcs") with which order each part is for, and a tick per item. Ticks are kept in the phone only (localStorage), not in the database |
 | **Delivered** | Today only: time, outcome, money taken per order; header card shows today's cash + UPI received |
 
