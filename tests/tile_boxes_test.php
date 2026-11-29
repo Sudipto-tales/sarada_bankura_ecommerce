@@ -56,7 +56,9 @@ return function (Assert $assert): void {
         Schema::create($table, function (Blueprint $t): void {
             $t->id();
             $t->bigInteger('product_id');
+            $t->string('unit')->nullable();
             $t->decimal('pack_qty', 12, 3)->nullable();
+            $t->string('pack_unit')->nullable();
         });
     }
     (require dirname(__DIR__) . '/database/migrations/2026_11_28_000022_add_box_pieces_to_pricing.php')->up();
@@ -67,4 +69,12 @@ return function (Assert $assert): void {
     $v = DB::table('product_variants')->where('product_id', 1)->first();
     $assert->equals('variant pieces stored', 4, (int) $v['pieces_per_box']);
     $assert->equals('variant area stored', 3.875, (float) $v['piece_area']);
+
+    // --- order line note (PR 3)
+    DB::table('product_pricing')->insert(['product_id' => 2, 'unit' => 'box', 'pack_qty' => 15.5, 'pack_unit' => 'sq ft', 'pieces_per_box' => 4, 'piece_area' => 3.875]);
+    DB::table('product_pricing')->insert(['product_id' => 3, 'unit' => 'box', 'pack_qty' => 10.76, 'pack_unit' => 'sq ft']);
+    DB::table('product_pricing')->insert(['product_id' => 4, 'unit' => 'sq ft']);
+    $assert->equals('note with pieces', '16 pcs, 62.00 sq ft', Box::note(2, 0, 4));
+    $assert->equals('note without pieces', '43.04 sq ft', Box::note(3, 0, 4));
+    $assert->equals('no note for sq ft products', null, Box::note(4, 0, 100));
 };

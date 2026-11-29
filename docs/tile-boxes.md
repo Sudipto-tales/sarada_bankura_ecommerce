@@ -1,6 +1,6 @@
 # Tile boxes: pieces per box and sq ft per piece
 
-**PR 1 built (2026-11-28): migration 000022, `App\Services\Catalog\BoxContents`, admin product + variant form, show page, importer columns. PR 2 built: storefront calculator (area types, waste chips, tile filters, box panel + converter, piece-based estimate, phone bar), product page, card and bag lines. PR 3 planned. The to-scale "how it lays out" drawing is not built yet.** Design reference: `html/storefront/calculator.html`
+**PR 1 built (2026-11-28): migration 000022, `App\Services\Catalog\BoxContents`, admin product + variant form, show page, importer columns. PR 2 built: storefront calculator (area types, waste chips, tile filters, box panel + converter, piece-based estimate, phone bar), product page, card and bag lines. PR 3 built: order line `pack_note` (migration 000024) on order, invoice and packing slip; breakage in pieces on stock adjustments. The to-scale "how it lays out" drawing is not built yet.** Design reference: `html/storefront/calculator.html`
 (`?tile=ivory-cream-tiles`, `oak-plank-200x1200`, `glossy-wall-300x450`, `subway-white-75x300`,
 `old-box-tile` for a box without a piece count, `statuario-white` for stone sold by the sq ft).
 

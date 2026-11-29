@@ -28,6 +28,8 @@ return function (Assert $assert): void {
         $t->string('unit')->nullable();
         $t->decimal('pack_qty', 12, 3)->nullable();
         $t->string('pack_unit')->nullable();
+        $t->integer('pieces_per_box')->nullable();
+        $t->decimal('piece_area', 10, 4)->nullable();
     });
     Schema::create('units', function (Blueprint $t): void {
         $t->id();
@@ -212,4 +214,18 @@ return function (Assert $assert): void {
     $assert->equals('deleteMany', 2, Notes::deleteMany([$a, $b]));
     $assert->equals('empty id list is a no-op', 0, Notes::deleteMany([]));
     $assert->that('find hydrates', Notes::find($c)['is_read'] === false && Notes::find(999999) === null);
+
+    // --- tile boxes: breakage written off in pieces, stock stays in boxes (docs/tile-boxes.md PR 3)
+    $boxTile = DB::table('products')->insertGetId(['sku' => 'TIL-004', 'name' => 'Ivory 600x600']);
+    DB::table('product_pricing')->insert(['product_id' => $boxTile, 'unit' => 'box', 'pack_qty' => 15.5, 'pack_unit' => 'sq ft', 'pieces_per_box' => 4, 'piece_area' => 3.875]);
+    Inv::startTracking($boxTile, 'box', 40);
+    $assert->equals('piece → box factor', 0.25, Inv::conversionFactor($boxTile, 'piece', 'box'));
+    $assert->equals('piece → sq ft factor', 3.875, Inv::conversionFactor($boxTile, 'piece', 'sq ft'));
+    $assert->equals('box → piece factor', 4.0, Inv::conversionFactor($boxTile, 'box', 'piece'));
+    $assert->that('piece is an enterable unit', in_array('piece', Inv::enterableUnits($boxTile), true));
+    $m = Inv::adjustBy($boxTile, -6, 'Damaged', ['entered_unit' => 'piece']);
+    $assert->equals('6 broken pieces = −1.5 box', -1.5, (float) $m['qty_change']);
+    $assert->equals('stock left in boxes', 38.5, (float) Inv::stockFor($boxTile)['quantity']);
+    $assert->equals('entered pieces kept on the movement', 'piece', $m['entered_unit']);
+    $assert->that('no piece count → piece not convertible', $throws(fn() => Inv::conversionFactor($tiles, 'piece', 'box')) !== null);
 };

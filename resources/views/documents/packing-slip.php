@@ -47,7 +47,7 @@ include __DIR__ . '/_head.php';
       <tbody>
       <?php foreach ($items as $i => $it): ?>
         <tr><td class="muted"><?= $i + 1 ?></td><td><b><?= e((string) $it['product_name']) ?></b></td>
-          <td><?= e(implode(' · ', array_filter([$it['variant_name'], $it['sku']]))) ?></td>
+          <td><?= e(implode(' · ', array_filter([$it['variant_name'], $it['sku'], !empty($it['pack_note']) ? '(' . $it['pack_note'] . ')' : null]))) ?></td>
           <td class="r num"><b><?= $qty($it['quantity']) ?></b></td><td><?= e((string) $it['unit']) ?></td><td><span class="slip-check"></span></td></tr>
       <?php endforeach; ?>
       </tbody>
