@@ -5,6 +5,8 @@ $attributes = $attributes ?? [];
 $productType = $productType ?? null;
 
 $isEdit = $isEdit ?? false;
+$swatch = $swatch ?? null;
+$setInfo = $setInfo ?? null;
 $product = $product ?? null;
 $pricing = $pricing ?? null;
 $attrValues = $attrValues ?? [];
@@ -145,6 +147,22 @@ include __DIR__ . '/../partials/header.php';
         <div><button type="button" class="btn" id="wizPick"><i data-lucide="library" style="width:15px"></i>Pick from library</button>
           <span class="hint" style="margin-left:8px">Reuse a photo already uploaded, e.g. the same slab on two products.</span></div>
         <noscript><div class="field"><label>Cover image</label><input name="cover" type="file" accept="image/png,image/jpeg,image/webp"></div></noscript>
+        <div class="subbox">
+          <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">
+            <?php if ($swatch): ?><div class="gal-item" style="width:88px"><div class="gal-img" style="aspect-ratio:1"><img src="<?= e((string) $swatch['thumb_url']) ?>" alt=""></div>
+              <div class="gal-foot"><span class="text-xs muted">Swatch</span><button type="button" class="iconbtn danger" title="Remove" data-del-media="<?= e(route('admin.products.media.delete', ['id' => $productId, 'mediaId' => $swatch['id']])) ?>" style="margin-left:auto"><i data-lucide="x"></i></button></div></div><?php endif; ?>
+            <div class="field" style="flex:1;min-width:220px"><label>Swatch (square picker image) <span class="muted" style="font-weight:600">(optional)</span></label>
+              <input name="swatch" type="file" accept="image/png,image/jpeg,image/webp">
+              <small class="muted text-xs">Square crop shown in a scenario set's part picker. Falls back to the cover.<?= $swatch ? ' A new file replaces the current one.' : '' ?></small></div>
+          </div>
+        </div>
+        <?php if ($setInfo): ?>
+        <div class="subbox" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+          <div><b class="text-sm"><i data-lucide="layout-panel-left" style="width:15px;vertical-align:-2px"></i> Scenario set</b>
+            <p class="text-xs muted mt-1">Part <?= (int) $setInfo['part_no'] ?> of <?= (int) $setInfo['part_count'] ?> · <?= e((string) $setInfo['set_name']) ?> — sets are edited on their own screen.</p></div>
+          <a class="btn ghost" style="padding:6px 10px" href="<?= route('admin.sets.edit', ['id' => $setInfo['set_id']]) ?>"><i data-lucide="external-link" style="width:14px"></i>Open set</a>
+        </div>
+        <?php endif; ?>
       </div>
     </div>
 
