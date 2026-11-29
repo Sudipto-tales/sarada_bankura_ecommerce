@@ -104,6 +104,9 @@ log "  -> $(basename "$BACKUP") ($(du -h "$BACKUP" | cut -f1))"
 log "Running migrations"
 "$PHP" vayu migrate || die "migration failed: live site untouched, backup at $BACKUP"
 
+log "Adding missing admin roles"
+"$PHP" vayu admin:roles || die "role seeding failed: live site untouched, backup at $BACKUP"
+
 log "Optimizing"
 "$PHP" vayu optimize
 

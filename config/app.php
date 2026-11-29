@@ -24,6 +24,7 @@ return [
         App\Console\Commands\InventoryCheckCommand::class,
         App\Console\Commands\PaymentExpireCommand::class,
         App\Console\Commands\AdminInstallCommand::class,
+        App\Console\Commands\AdminRolesCommand::class,
         App\Console\Commands\StoreDemoAccountCommand::class,
         App\Console\Commands\AppReleaseCommand::class,
     ],
