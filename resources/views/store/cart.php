@@ -51,7 +51,7 @@ $step = ['Bag', 'Details', 'Pay by UPI'];
       <div class="rounded-2xl bg-teal-50 px-5 py-3.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[14px]" data-set-group="<?= (int) $gid ?>">
         <?= store_icon('layout-panel-left', 'text-teal') ?><b><?= e($g['name']) ?></b><span class="text-ink-500">Scenario set · <?= (int) $g['have'] ?> of <?= (int) $g['parts'] ?> parts</span>
         <?php if ($g['complete'] > 0 && $g['discount'] > 0): ?>
-          <span class="ml-auto text-teal font-semibold"><?= (int) $g['complete'] ?> full set<?= $g['complete'] === 1 ? '' : 's' ?> · set discount −<?= e(store_inr($g['discount'])) ?> at checkout</span>
+          <span class="ml-auto text-teal font-semibold"><?= (int) $g['complete'] ?> full set<?= $g['complete'] === 1 ? '' : 's' ?> · set discount −<?= e(store_inr($g['discount'])) ?></span>
         <?php elseif ($g['complete'] > 0): ?>
           <span class="ml-auto text-teal font-semibold"><?= (int) $g['complete'] ?> full set<?= $g['complete'] === 1 ? '' : 's' ?></span>
         <?php elseif ($g['missing'] !== [] && $g['set_price'] !== null): ?>
@@ -105,6 +105,7 @@ $step = ['Bag', 'Details', 'Pay by UPI'];
       <h2 class="font-display text-[26px]">Order summary</h2>
       <dl class="mt-5 space-y-3 text-[14.5px]">
         <div class="flex justify-between"><dt class="text-ink-500">Subtotal (<?= (int) $totals['count'] ?> item<?= $totals['count'] === 1 ? '' : 's' ?>)</dt><dd class="font-semibold"><?= e(store_inr($totals['subtotal'])) ?></dd></div>
+        <?php if (($totals['set_discount'] ?? 0) > 0): ?><div class="flex justify-between text-teal"><dt>Scenario set discount</dt><dd class="font-semibold">−<?= e(store_inr($totals['set_discount'])) ?></dd></div><?php endif; ?>
         <?php if ($totals['savings'] > 0): ?><div class="flex justify-between text-teal"><dt>You save vs. list price</dt><dd class="font-semibold"><?= e(store_inr($totals['savings'])) ?></dd></div><?php endif; ?>
         <div class="flex justify-between"><dt class="text-ink-500">Delivery</dt><dd class="font-semibold text-teal">Included</dd></div>
         <?php if ($totals['tax_rate'] > 0): ?>
