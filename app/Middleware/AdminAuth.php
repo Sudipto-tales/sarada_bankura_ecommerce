@@ -3,6 +3,8 @@
 namespace App\Middleware;
 
 use App\Services\AdminAccess\Guard;
+use App\Services\Delivery\DeliveryAccess;
+use Vayu\Exceptions\HttpException;
 use Vayu\Http\Request;
 use Vayu\Http\Response;
 use Vayu\Middleware\MiddlewareInterface;
@@ -41,6 +43,17 @@ class AdminAuth implements MiddlewareInterface
             }
 
             return redirect(route('admin.password.set'));
+        }
+
+        // Delivery-only staff (docs/delivery.md): the delivery screen, their account and Log out only.
+        if (DeliveryAccess::isDeliveryOnly((int) $user['id']) && !DeliveryAccess::allows($request->path)) {
+            if (rtrim($request->path, '/') === '/admin' && $request->method === 'GET') {
+                return redirect('/admin/delivery');
+            }
+            if ($request->wantsJson()) {
+                return (new Response())->json(['message' => 'Delivery staff can only open the delivery screen.'], 403);
+            }
+            throw new HttpException(403, 'Delivery staff can only open the delivery screen.');
         }
 
         $request->setAttribute('admin', $user);

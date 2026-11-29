@@ -58,10 +58,10 @@ return function (Assert $assert): void {
     $_SERVER['HTTP_USER_AGENT'] = 'TestBrowser/1.0';
 
     // ---- roles + permissions ----
-    $assert->equals('roles: 8 seeded', 8, Roles::sync());
+    $assert->equals('roles: 9 seeded', 9, Roles::sync());
     $assert->equals('roles: sync is idempotent', 0, Roles::sync());
     $slugs = array_column(Roles::all(), 'slug');
-    $assert->that('roles: owner first, all 8 present', $slugs[0] === 'owner' && count($slugs) === 8);
+    $assert->that('roles: owner first, all 9 present', $slugs[0] === 'owner' && count($slugs) === 9);
     $perms = [];
     foreach ((array) config('permissions.sections') as $sec) {
         $perms = array_merge($perms, array_keys($sec['permissions']));

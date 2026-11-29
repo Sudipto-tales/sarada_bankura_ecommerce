@@ -430,8 +430,10 @@ final class OrderService
             $method = self::checkDelivery($orderId, $meta);
             $note = trim(($note ?? '') . ($method === 'manual' ? ' Confirmed without OTP: ' . trim((string) $meta['manual_reason']) : ' OTP verified')) ?: null;
         }
+        // Our own delivery boy (docs/delivery.md): checked before anything moves.
+        $deliveryPlan = $to === 'dispatched' ? \App\Services\Delivery\DeliveryService::plan($meta) : null;
 
-        DB::transaction(static function () use ($o, $orderId, $from, $to, $set, $now, $by, &$note, &$warnings, &$otp, $meta): void {
+        DB::transaction(static function () use ($o, $orderId, $from, $to, $set, $now, $by, &$note, &$warnings, &$otp, $meta, $deliveryPlan): void {
             $set += match ($to) {
                 'accepted' => ['accepted_at' => $now, 'accepted_by' => $by],
                 'processing' => ['processing_at' => $now],
@@ -461,6 +463,10 @@ final class OrderService
                 $warnings = self::consumeStock($orderId, (string) $o['order_number'], $by);
                 $otp = self::newOtp($orderId);
                 $note = trim(($note ?? '') . ' Invoice ' . $inv['invoice_number'] . ($courier ? ' · ' . $courier : '') . ($tracking ? ' #' . $tracking : '')) ?: null;
+                if ($deliveryPlan) {
+                    \App\Services\Delivery\DeliveryService::write($orderId, $deliveryPlan);
+                    $note .= ' · ' . \App\Services\Delivery\DeliveryService::planNote($deliveryPlan);
+                }
                 if ($warnings) {
                     $note .= ' · Stock: ' . implode('; ', $warnings);
                 }

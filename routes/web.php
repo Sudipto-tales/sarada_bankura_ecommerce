@@ -272,6 +272,7 @@ $router->group(['prefix' => 'admin', 'middleware' => [\App\Middleware\AdminAuth:
     $router->get('/orders/{id}', [OrderController::class, 'show'])->name('admin.orders.show');
     $router->post('/orders/{id}/status', [OrderController::class, 'transition'])->name('admin.orders.transition');
     $router->post('/orders/{id}/otp', [OrderController::class, 'resendOtp'])->name('admin.orders.otp');
+    $router->post('/orders/{id}/delivery/assign', [OrderController::class, 'reassignDelivery'])->name('admin.orders.delivery.assign');
     $router->get('/orders/{id}/invoice', [OrderDocumentController::class, 'invoice'])->name('admin.orders.invoice');
     $router->get('/orders/{id}/packing-slip', [OrderDocumentController::class, 'packingSlip'])->name('admin.orders.slip');
 
