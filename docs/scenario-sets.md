@@ -1,6 +1,6 @@
 # Scenario sets (Option B)
 
-**Planned, not built. Owner decisions final 2026-11-29.** Design reference: `html/storefront/product.html?slug=sea-scenario-part-2`
+**Built 2026-11-29 as PRs #26–#31 (open; merge 26 → 27 → 28 → 29 + 30 → 31). Owner decisions final 2026-11-29.** See "As built" at the end for where the build differs from the plan below. Design reference: `html/storefront/product.html?slug=sea-scenario-part-2`
 (add `&set=1` for full-set mode, `&out=2` to see Part 2 out of stock). Demo data: `SCENARIO_SETS` and the
 three `sea-scenario-part-*` products in `html/storefront/assets/store.js`.
 
@@ -161,3 +161,31 @@ Tile import gains optional `set_slug` and `set_part` columns; rows sharing a `se
 2. **The shop lists the parts**, each as its own card ("Sea Scenario · Part 2 — Fishes"), with a small
    "Part 2 of 3 · Full set ₹3,999" line. There is **no separate set card**, because the parts together
    are the set. `show_parts_in_shop` and the set card in `Store/Listing.php` are dropped from the plan.
+
+## As built (2026-11-29)
+
+| PR | Step | What landed |
+| --- | --- | --- |
+| #26 | 1 | Migration 000021 (file `2026_11_29_000021_create_product_sets.php`), `Catalog\SetService` (+ `SetException`), media owner `set` and roles `swatch` / `scenario` / `banner`, admin Catalog → Scenario sets (`/admin/sets`) |
+| #27 | 2 | Swatch upload (single `swatch` link, removable) and read-only "Scenario set" box on the product form |
+| #28 | 3 | `Store\ScenarioSet` (read side), `ProductPage::load(…, $setMode)` + `?set=1`, partials `store/partials/scenario-pick.php` and `scenario-how.php` |
+| #29 | 4 | `Cart::addSet`, `POST /cart/add-set` (`store.cart.add-set`), set lines grouped in the bag (`ScenarioSet::groups`) |
+| #30 | 5 | `Cart::totals()['set_discount']`, checkout copies `set_id` / `set_name` to `order_items`, set row on the admin order view and invoice |
+| #31 | 6 | Set discount moved onto the part lines; import columns `set_slug` / `set_part` |
+
+Differences from the plan:
+
+- **Discount is per line, not order-level.** Each part line gets
+  `complete sets × part price × (parts' total − set price) / parts' total` in `order_items.discount_amount`
+  (rounding on the last part, `ScenarioSet::lineDiscounts`); `orders.discount_amount` stays 0. The existing
+  `ReturnService::valueCents` therefore refunds a returned box its share of the set price with no change to
+  `ReturnService`, and ordinary lines in the same order are not reduced. Staff see an internal note
+  "Scenario set Sea Scenario × 2 = −₹702.00".
+- **Only active sets show** on the storefront and count for the discount. A set is blocked when any part is out
+  of stock or can't be added (variants, enquiry-only, price on request).
+- **Not built:** the "where it sits" image with the other parts dimmed (part pages show the part's own photos,
+  then the full scene); drag-to-reorder in the set form (up/down buttons instead); admin "create order" offering
+  sets; the product-card line "Part 2 of 3 · Full set ₹3,999".
+- **Import:** rows sharing `set_slug` are linked in sheet order; a new set is created as **draft**, named from the
+  slug; re-uploads append parts and keep existing labels; a set rule failure is an import warning, not an error.
+- Tests: `tests/scenario_sets_test.php` covers every step.
