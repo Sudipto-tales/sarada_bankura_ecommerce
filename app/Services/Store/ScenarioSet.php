@@ -77,6 +77,67 @@ final class ScenarioSet
         return array_values(array_filter($shots));
     }
 
+    /** Active set id of a part product, 0 when none. */
+    public static function activeSetOf(int $productId): int
+    {
+        return (int) (DB::selectOne("SELECT s.id FROM product_set_items i JOIN product_sets s ON s.id = i.set_id WHERE i.product_id = ? AND s.status = 'active'", [$productId])['id'] ?? 0);
+    }
+
+    /**
+     * Bag groups for scenario sets (owner rule 2026-11-29): the set price applies only to COMPLETE sets.
+     * complete = min(qty of each part in the bag, however it was added); discount = complete × (parts' total − set price).
+     * Lines are matched by product, so parts added one by one count the same as "Full set".
+     *
+     * @param list<array<string,mixed>> $lines Cart::lines()
+     * @return array<int,array{set_id:int,name:string,parts:int,have:int,complete:int,sum:float,set_price:?float,discount:float,missing:list<string>,line_ids:list<int>}>
+     */
+    public static function groups(array $lines): array
+    {
+        $byProduct = [];
+        foreach ($lines as $l) {
+            $byProduct[(int) $l['product_id']][] = $l;
+        }
+        if ($byProduct === []) {
+            return [];
+        }
+        $in = implode(',', array_keys($byProduct));
+        $sets = DB::select("SELECT DISTINCT s.id, s.name, s.set_price FROM product_set_items i JOIN product_sets s ON s.id = i.set_id
+            WHERE i.product_id IN ($in) AND s.status = 'active' ORDER BY s.id");
+        $out = [];
+        foreach ($sets as $s) {
+            $sid = (int) $s['id'];
+            $parts = DB::select('SELECT product_id, part_label FROM product_set_items WHERE set_id = ? ORDER BY sort, id', [$sid]);
+            $complete = PHP_INT_MAX;
+            $have = 0;
+            $sum = 0.0;
+            $missing = [];
+            $lineIds = [];
+            foreach ($parts as $n => $pt) {
+                $ls = $byProduct[(int) $pt['product_id']] ?? [];
+                $okLines = array_filter($ls, static fn($l) => $l['line_ok']);
+                $qty = array_sum(array_column($okLines, 'qty'));
+                foreach ($ls as $l) {
+                    $lineIds[] = (int) $l['line_id'];
+                }
+                $have += $ls !== [] ? 1 : 0;
+                if ($qty <= 0) {
+                    $missing[] = (string) ($pt['part_label'] ?: 'Part ' . ($n + 1));
+                }
+                $complete = min($complete, (int) floor($qty));
+                $sum += $okLines !== [] ? (float) array_values($okLines)[0]['price'] : (float) (DB::selectOne('SELECT price FROM product_pricing WHERE product_id = ?', [(int) $pt['product_id']])['price'] ?? 0);
+            }
+            $complete = $complete === PHP_INT_MAX ? 0 : $complete;
+            $price = $s['set_price'] !== null ? (float) $s['set_price'] : null;
+            $each = $price !== null ? max(0.0, round($sum - $price, 2)) : 0.0;
+            $out[$sid] = [
+                'set_id' => $sid, 'name' => (string) $s['name'], 'parts' => count($parts), 'have' => $have, 'complete' => $complete,
+                'sum' => round($sum, 2), 'set_price' => $price, 'discount' => round($complete * $each, 2), 'missing' => $missing, 'line_ids' => $lineIds,
+            ];
+        }
+
+        return $out;
+    }
+
     /** @param list<int> $ids @param list<string> $roles @return array<int,array<string,list<array{src:string,full:string,alt:string,role:string}>>> */
     private static function images(string $type, array $ids, array $roles): array
     {

@@ -34,6 +34,7 @@ class CartController
         return View::page('store.cart', [
             'lines' => $lines,
             'totals' => Cart::totals($lines),
+            'sets' => \App\Services\Store\ScenarioSet::groups($lines),
             'advance_percent' => PaymentService::ADVANCE_PERCENT,
             'tax_included' => (bool) business('tax.prices_include_tax', false),
             'checkout' => route('store.checkout'),
@@ -50,6 +51,25 @@ class CartController
         $in = (array) $request->input();
         $res = Cart::add((int) ($in['product_id'] ?? 0), (int) ($in['variant_id'] ?? 0), $in['qty'] ?? null, $request->ip(), $request->header('User-Agent'));
         $msg = $res['ok'] ? 'Added ' . \App\Services\Store\Purchasable::fmt((float) $res['qty']) . ' ' . $res['unit'] . ' of ' . $res['name'] . ' to your bag' : (string) $res['error'];
+
+        if ($request->wantsJson()) {
+            return (new Response())->json(['ok' => $res['ok'], 'count' => $res['count'], 'message' => $msg], $res['ok'] ? 200 : 422);
+        }
+        session()->flash($res['ok'] ? 'success' : 'error', $msg);
+        if ($res['ok'] && ($in['next'] ?? '') === 'checkout') {
+            return redirect((string) (route('store.checkout') ?? route('store.cart')));
+        }
+
+        return redirect(self::back($request));
+    }
+
+    /** Full scenario set: one line per part (docs/scenario-sets.md). */
+    public function addSet(Request $request): Response
+    {
+        $in = (array) $request->input();
+        $res = Cart::addSet((int) ($in['set_id'] ?? 0), $in['qty'] ?? null, $request->ip(), $request->header('User-Agent'));
+        $sets = (float) ($res['qty'] ?? 0);
+        $msg = $res['ok'] ? 'Added ' . \App\Services\Store\Purchasable::fmt($sets) . ' full set' . ($sets === 1.0 ? '' : 's') . ' of ' . $res['name'] . ' (' . $res['parts'] . ' boxes each) to your bag' : (string) $res['error'];
 
         if ($request->wantsJson()) {
             return (new Response())->json(['ok' => $res['ok'], 'count' => $res['count'], 'message' => $msg], $res['ok'] ? 200 : 422);

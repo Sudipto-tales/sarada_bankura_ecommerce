@@ -5,8 +5,21 @@
  * only adds "Save for later" to the local shortlist before the remove form submits.
  *
  * @var list<array> $lines @var array $totals @var int|float $advance_percent @var bool $tax_included
- * @var string|null $checkout @var list<array> $reco
+ * @var string|null $checkout @var list<array> $reco @var array $sets Store\ScenarioSet::groups() — set parts sit together under the set name
  */
+$sets = $sets ?? [];
+$groupOf = [];
+foreach ($sets as $g) {
+    foreach ($g['line_ids'] as $lid) {
+        $groupOf[$lid] ??= $g['set_id'];
+    }
+}
+if ($groupOf !== []) {
+    $rank = array_flip(array_keys($sets));
+    usort($lines, static fn($a, $b) => [isset($groupOf[$a['line_id']]) ? $rank[$groupOf[$a['line_id']]] : PHP_INT_MAX, $a['line_id']]
+        <=> [isset($groupOf[$b['line_id']]) ? $rank[$groupOf[$b['line_id']]] : PHP_INT_MAX, $b['line_id']]);
+}
+$shownGroup = [];
 $num = static fn($n): string => \App\Services\Store\Purchasable::fmt((float) $n);
 $step = ['Bag', 'Details', 'Pay by UPI'];
 ?>
@@ -33,7 +46,19 @@ $step = ['Bag', 'Details', 'Pay by UPI'];
   <?php else: ?>
   <div class="mt-8 grid lg:grid-cols-[minmax(0,1fr),420px] gap-8 items-start">
     <div class="space-y-3">
-      <?php foreach ($lines as $l): $id = (int) $l['line_id']; ?>
+      <?php foreach ($lines as $l): $id = (int) $l['line_id']; $gid = $groupOf[$id] ?? 0; ?>
+      <?php if ($gid && !isset($shownGroup[$gid])): $shownGroup[$gid] = true; $g = $sets[$gid]; ?>
+      <div class="rounded-2xl bg-teal-50 px-5 py-3.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[14px]" data-set-group="<?= (int) $gid ?>">
+        <?= store_icon('layout-panel-left', 'text-teal') ?><b><?= e($g['name']) ?></b><span class="text-ink-500">Scenario set · <?= (int) $g['have'] ?> of <?= (int) $g['parts'] ?> parts</span>
+        <?php if ($g['complete'] > 0 && $g['discount'] > 0): ?>
+          <span class="ml-auto text-teal font-semibold"><?= (int) $g['complete'] ?> full set<?= $g['complete'] === 1 ? '' : 's' ?> · set discount −<?= e(store_inr($g['discount'])) ?> at checkout</span>
+        <?php elseif ($g['complete'] > 0): ?>
+          <span class="ml-auto text-teal font-semibold"><?= (int) $g['complete'] ?> full set<?= $g['complete'] === 1 ? '' : 's' ?></span>
+        <?php elseif ($g['missing'] !== [] && $g['set_price'] !== null): ?>
+          <span class="ml-auto text-ink-500">Add <?= e(implode(', ', $g['missing'])) ?> to get the full-set price</span>
+        <?php endif; ?>
+      </div>
+      <?php endif; ?>
       <article class="bg-white rounded-[24px] border border-ink/5 p-4 sm:p-5 grid grid-cols-[88px,1fr] sm:grid-cols-[120px,1fr,auto] gap-4 sm:gap-6 items-center<?= $l['line_ok'] ? '' : ' opacity-80' ?>">
         <a href="<?= e(store_url($l['url'])) ?>" class="row-span-2 sm:row-span-1 relative block aspect-square rounded-2xl overflow-hidden bg-cream<?= $l['line_ok'] ? '' : ' grayscale' ?>" tabindex="-1" aria-hidden="true"><?= store_img($l['image'], $l['name'], 'absolute inset-0 w-full h-full object-cover') ?></a>
         <div class="min-w-0">
