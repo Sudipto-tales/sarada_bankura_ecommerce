@@ -1,6 +1,6 @@
 # Scenario sets (Option B)
 
-**Planned, not built (2026-11-28).** Design reference: `html/storefront/product.html?slug=sea-scenario-part-2`
+**Planned, not built. Owner decisions final 2026-11-29.** Design reference: `html/storefront/product.html?slug=sea-scenario-part-2`
 (add `&set=1` for full-set mode, `&out=2` to see Part 2 out of stock). Demo data: `SCENARIO_SETS` and the
 three `sea-scenario-part-*` products in `html/storefront/assets/store.js`.
 
@@ -49,7 +49,7 @@ On a part's product page:
 
 | Change | Why |
 | --- | --- |
-| `product_sets`: id, name, slug (unique), status (`draft`/`active`/`archived`), description, `set_price` (nullable decimal), `show_parts_in_shop` (bool, default 1), meta_title, meta_description, timestamps | The scenario |
+| `product_sets`: id, name, slug (unique), status (`draft`/`active`/`archived`), description, `set_price` (nullable decimal), meta_title, meta_description, timestamps | The scenario |
 | `product_set_items`: id, `set_id` (indexed), `product_id` (indexed, unique), `part_label`, `position` (`left`/`middle`/`right`…), sort | Parts and their order. A product belongs to at most one set |
 | `cart_items.set_id` (bigInteger, default 0, indexed) | Group full-set lines; work out the discount |
 | `order_items.set_id` (default 0) + `order_items.set_name` (nullable) | Orders and invoices show the set; returns know the box came from a set |
@@ -84,7 +84,6 @@ Set form:
 3. **Images:** full-scene cover, full scene on a wall (gallery), small square (`scenario`), banner.
 4. **Pricing:** shows the parts' live total; optional set price; shows the saving; **rejects a set price
    above the total**.
-5. **Shop listing:** show parts as separate cards (yes / no).
 
 Set list: KPI row, filter chips (active / draft / archived), parts count, stock state ("Part 2 out").
 
@@ -117,8 +116,8 @@ Set list: KPI row, filter chips (active / draft / archived), parts count, stock 
 | `Store/Cart.php` | `Cart::addSet(setId, qty)`: one transaction, adds every part with `set_id`, or nothing if any part can't be bought |
 | `Store/CartController` + route | `POST /cart/add-set` |
 | `views/store/cart.php` | Group lines sharing a `set_id` under the set name, with the discount line |
-| `Store/Checkout.php` | Per complete set: parts' total − set price → `orders.discount_amount`; copy `set_id` / `set_name` to `order_items`. If a part is removed from the bag the discount drops |
-| `Store/Listing.php` + product card | When `show_parts_in_shop = 0`, one set card ("3 parts · from ₹1,450") linking to Part 1 |
+| `Store/Checkout.php` | Complete sets = min(qty of each part in the bag, whether added one by one or as a full set) × (parts' total − set price) → `orders.discount_amount`; copy `set_id` / `set_name` to `order_items`. Fewer than all parts → no discount |
+| Product card | A part's card adds "Part 2 of 3 · Full set ₹3,999" |
 
 ### 7. Orders, invoices, returns
 
@@ -150,9 +149,15 @@ Tile import gains optional `set_slug` and `set_part` columns; rows sharing a `se
 5. Checkout discount, orders, invoices
 6. Returns rule, then import columns
 
-## Open decisions (owner)
+## Owner decisions (2026-11-29)
 
-1. **Set price:** cheaper than the 3 parts (discount), or always the same total? Proposed: optional
-   `set_price`; empty means no discount.
-2. **Shop listing:** set card only, or set card plus each part? Proposed: `show_parts_in_shop` per set,
-   default on.
+1. **The discount is on the full set only.** A single part always costs its own price. The set price
+   (optional, below the parts' total) applies only when the bag holds **every part** of the set.
+   Worked out per complete set: `complete sets = min(qty of each part)`; discount =
+   complete sets × (parts' total − set price). Buying all parts one by one counts the same as the
+   "Full set" button, which is just a shortcut that adds one of each.
+   Example: Parts ₹1,450 + ₹1,450 + ₹1,450 = ₹4,350, set price ₹3,999 → 2 of each part = ₹702 off;
+   2 + 2 + 1 = one complete set → ₹351 off.
+2. **The shop lists the parts**, each as its own card ("Sea Scenario · Part 2 — Fishes"), with a small
+   "Part 2 of 3 · Full set ₹3,999" line. There is **no separate set card**, because the parts together
+   are the set. `show_parts_in_shop` and the set card in `Store/Listing.php` are dropped from the plan.
