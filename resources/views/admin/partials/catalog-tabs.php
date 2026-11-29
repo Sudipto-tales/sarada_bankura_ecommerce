@@ -3,6 +3,7 @@ $catTabs = [
     'attributes' => ['Attributes', 'admin.attributes'],
     'brands' => ['Brands', 'admin.brands'],
     'tags' => ['Tags', 'admin.tags'],
+    'sets' => ['Scenario sets', 'admin.sets.index'],
     'reviews' => ['Reviews & ratings', 'admin.reviews'],
 ];
 ?>

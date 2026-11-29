@@ -49,6 +49,7 @@ Only the listed class may write these tables or columns. Controllers never updat
 | Data | Writer |
 | --- | --- |
 | `media`, `media_links` | `Media\MediaService` |
+| `product_sets`, `product_set_items` | `Catalog\SetService` |
 | `inventory_stock` + `inventory_movements` | `Inventory\InventoryService` |
 | `notifications` | `NotificationService` |
 | customers, addresses, customer tag links | `Customer\CustomerService` |
@@ -83,6 +84,7 @@ Only the listed class may write these tables or columns. Controllers never updat
 | 000018 | Android app releases (`app_releases`) |
 | 000019 | Android app push devices (`app_devices`) |
 | 000020 | Customer in-app notifications (`customer_notifications`) |
+| 000021 | Scenario sets (`product_sets`, `product_set_items`, `cart_items.set_id`, `order_items.set_id / set_name`) |
 
 (000015 was reserved for returns and never used.)
 

@@ -1,0 +1,81 @@
+<?php
+
+use App\Controllers\Admin\SetController;
+use App\Services\Catalog\SetException;
+use App\Services\Catalog\SetService as Sets;
+use App\Services\Inventory\InventoryService as Inv;
+use Vayu\Application;
+use Vayu\Database\DB;
+
+/** Scenario sets PR 1: migration 000021, SetService rules, admin list + form render. */
+return function (Assert $assert): void {
+    $app = new Application(dirname(__DIR__));
+    $app->config()->set('database.default', 'sqlite');
+    $app->config()->set('database.connections.sqlite.database', ':memory:');
+    $app->config()->set('cache.default', 'array');
+    $router = $app->router();
+    require dirname(__DIR__) . '/routes/web.php';
+    $files = glob(dirname(__DIR__) . '/database/migrations/2026_*.php');
+    sort($files);
+    foreach ($files as $f) {
+        ob_start();
+        (require $f)->up();
+        ob_end_clean();
+    }
+    $now = date('Y-m-d H:i:s');
+    DB::table('units')->insert(['name' => 'Box', 'symbol' => 'box']);
+    DB::table('product_types')->insert(['name' => 'Tile', 'slug' => 'tile']);
+    $part = static function (int $n, string $label) use ($now): int {
+        $id = (int) DB::table('products')->insertGetId(['name' => 'Sea Scenario · Part ' . $n . ' — ' . $label, 'sku' => 'MS-SC-SEA-' . $n,
+            'slug' => 'sea-scenario-part-' . $n, 'status' => 'active', 'product_type_id' => 1, 'created_at' => $now]);
+        DB::table('product_pricing')->insert(['product_id' => $id, 'price' => 1450, 'unit' => 'box']);
+        Inv::startTracking($id, 'box', 10);
+
+        return $id;
+    };
+    [$p1, $p2, $p3] = [$part(1, 'Sea'), $part(2, 'Fishes'), $part(3, 'Sea shore')];
+    $other = $part(4, 'Spare');
+    $err = static function (callable $fn): string {
+        try { $fn(); return ''; } catch (SetException $e) { return $e->getMessage(); }
+    };
+    $three = [['product_id' => $p1, 'part_label' => 'Sea', 'position' => 'left'], ['product_id' => $p2, 'part_label' => 'Fishes', 'position' => 'middle'],
+        ['product_id' => $p3, 'part_label' => 'Sea shore', 'position' => 'right']];
+
+    $sid = Sets::save(null, ['name' => 'Sea Scenario', 'status' => 'active', 'set_price' => '3999'], $three);
+    $set = Sets::find($sid);
+    $assert->that('save: set created with slug and price', $set['slug'] === 'sea-scenario' && (float) $set['set_price'] === 3999.0);
+    $parts = Sets::parts($sid);
+    $assert->that('parts: in order, with labels and positions', array_column($parts, 'product_id') == [$p1, $p2, $p3]
+        && $parts[1]['part_label'] === 'Fishes' && $parts[2]['position'] === 'right' && $parts[0]['buyable']);
+    $f = Sets::forProduct($p2);
+    $assert->that('forProduct: Part 2 of 3', $f['set_id'] == $sid && $f['part_no'] === 2 && $f['part_count'] === 3);
+    $assert->that('forProduct: not in a set → null', Sets::forProduct($other) === null);
+    $assert->that('partsTotal: live sum', Sets::partsTotal([$p1, $p2, $p3]) === 4350.0);
+
+    $assert->that('rejects a set price above the total', str_contains($err(fn() => Sets::save($sid, ['name' => 'Sea Scenario', 'set_price' => 5000], $three)), 'above the parts'));
+    $assert->that('rejects fewer than 2 parts', str_contains($err(fn() => Sets::save(null, ['name' => 'Solo'], [['product_id' => $other]])), '2 to 6'));
+    $assert->that('rejects a product already in another set', str_contains($err(fn() => Sets::save(null, ['name' => 'Copy'], [['product_id' => $p1], ['product_id' => $other]])), 'already a part of "Sea Scenario"'));
+    $assert->that('rejects a duplicate slug', str_contains($err(fn() => Sets::save(null, ['name' => 'Sea scenario'], [['product_id' => $other], ['product_id' => $other + 99]])), 'already uses'));
+    $assert->that('rejects a missing product', str_contains($err(fn() => Sets::save(null, ['name' => 'Ghost'], [['product_id' => $other], ['product_id' => 9999]])), 'missing'));
+    $assert->that('rejects no name', $err(fn() => Sets::save(null, ['name' => ' '], $three)) !== '');
+
+    // Update: reorder, drop the price; the same products stay allowed in their own set.
+    Sets::save($sid, ['name' => 'Sea Scenario', 'status' => 'active', 'set_price' => ''], array_reverse($three));
+    $assert->that('update: reorders parts and clears the price', array_column(Sets::parts($sid), 'product_id') == [$p3, $p2, $p1]
+        && Sets::find($sid)['set_price'] === null && Sets::forProduct($p3)['part_no'] === 1);
+
+    Inv::adjustTo($p2, 0, 'count');
+    $assert->that('parts: out-of-stock part is not buyable', !Sets::parts($sid)[1]['buyable']);
+
+    // Admin pages render.
+    $html = (string) (new SetController())->index()->getContent();
+    $assert->that('admin list shows the set and the missing part', str_contains($html, 'Sea Scenario') && str_contains($html, 'Part 2 out'));
+    $html = (string) (new SetController())->edit((string) $sid)->getContent();
+    $assert->that('admin form lists parts and image slots', str_contains($html, 'MS-SC-SEA-2') && str_contains($html, 'img_banner') && str_contains($html, 'Small square'));
+    $assert->that('cart_items and order_items have set_id', DB::table('cart_items')->count() === 0
+        && count(DB::select("SELECT set_id, set_name FROM order_items WHERE 1 = 0")) === 0);
+
+    Sets::delete($sid);
+    $assert->that('delete: set and items gone, products stay', Sets::find($sid) === null && Sets::forProduct($p1) === null
+        && DB::table('products')->where('id', $p1)->exists());
+};

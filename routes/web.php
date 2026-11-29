@@ -173,6 +173,14 @@ $router->group(['prefix' => 'admin', 'middleware' => [\App\Middleware\AdminAuth:
     $router->post('/tags/{id}/update', [TagController::class, 'update'])->name('admin.tags.update');
     $router->post('/tags/{id}/delete', [TagController::class, 'destroy'])->name('admin.tags.delete');
 
+    // Scenario sets (docs/scenario-sets.md).
+    $router->get('/sets', [\App\Controllers\Admin\SetController::class, 'index'])->name('admin.sets.index');
+    $router->get('/sets/create', [\App\Controllers\Admin\SetController::class, 'create'])->name('admin.sets.create');
+    $router->post('/sets', [\App\Controllers\Admin\SetController::class, 'store'])->name('admin.sets.store');
+    $router->get('/sets/{id}/edit', [\App\Controllers\Admin\SetController::class, 'edit'])->name('admin.sets.edit');
+    $router->post('/sets/{id}/update', [\App\Controllers\Admin\SetController::class, 'update'])->name('admin.sets.update');
+    $router->post('/sets/{id}/delete', [\App\Controllers\Admin\SetController::class, 'destroy'])->name('admin.sets.delete');
+
     $router->get('/attributes', [AttributeController::class, 'index'])->name('admin.attributes');
     $router->post('/attributes', [AttributeController::class, 'store'])->name('admin.attributes.store');
     $router->post('/attributes/{id}/update', [AttributeController::class, 'update'])->name('admin.attributes.update');
