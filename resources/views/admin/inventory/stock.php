@@ -181,7 +181,7 @@ include __DIR__ . '/../partials/header.php';
       <div class="rowfilter" data-modes><button type="button" class="on" data-mode="count">Set physical count</button><button type="button" data-mode="delta">Add or remove</button></div>
       <div class="stockcard"><div><small>System quantity</small><b data-current>—</b></div><span class="stock-pill" data-pill></span></div>
       <div class="field" data-for="count"><label>Physical count *</label><div class="qtyrow"><input name="counted" inputmode="decimal" placeholder="e.g. 680" autocomplete="off"><input data-unitlabel disabled></div></div>
-      <div class="field hidden" data-for="delta"><label>Quantity to add (+) or remove (−) *</label><div class="qtyrow"><input name="delta" inputmode="decimal" placeholder="e.g. -20" autocomplete="off"><input data-unitlabel disabled></div></div>
+      <div class="field hidden" data-for="delta"><label>Quantity to add (+) or remove (−) *</label><div class="qtyrow"><input name="delta" inputmode="decimal" placeholder="e.g. -20" autocomplete="off"><select name="entered_unit" data-dunits></select></div><p class="hint" data-dconv></p></div>
       <div class="grid2">
         <div class="field"><label>Reason *</label><select name="reason" required><option value="">Choose a reason…</option><?php foreach ($reasons as $k => $l): ?><option value="<?= e($k) ?>"><?= e($l) ?></option><?php endforeach; ?></select></div>
         <div class="field hidden" data-other><label>Describe the reason *</label><input name="reason_other" maxlength="200" placeholder="e.g. Used for showroom display"></div>
@@ -314,7 +314,7 @@ $scripts = <<<'JS'
     const p=S[aSel.value];if(!p)return;
     let after=null;
     if(af.mode.value==='count'){const c=num(af.counted.value);if(c!==null)after=c}
-    else{const d=num(af.delta.value);if(d!==null)after=p.qty+d}
+    else{const d=num(af.delta.value),u=af.querySelector('[data-dunits]').value,f=p.factors[u]||1;if(d!==null)after=Math.round((p.qty+d*f)*1000)/1000;af.querySelector('[data-dconv]').textContent=d!==null&&u&&u!==p.unit?'= '+fmt(d*f)+' '+p.unit+' (1 '+u+' = '+fmt(f)+' '+p.unit+')':''}
     const nb=af.querySelector('[data-new]'),db=af.querySelector('[data-delta]');
     if(after===null){nb.textContent='—';db.textContent='';db.className='delta';return}
     const diff=Math.round((after-p.qty)*1000)/1000;
@@ -322,9 +322,9 @@ $scripts = <<<'JS'
     db.className='delta '+(diff<0?'neg':'pos');
     db.textContent=after<0?'Below zero':(diff===0?'No change':(diff>0?'+':'−')+fmt(Math.abs(diff))+' '+p.unit);
   }
-  function aPick(){const p=S[aSel.value];if(!p)return;af.action=p.adjust;paintCurrent(af,p);af.querySelectorAll('[data-unitlabel]').forEach(i=>i.value=p.unit);aCalc()}
+  function aPick(){const p=S[aSel.value];if(!p)return;af.action=p.adjust;paintCurrent(af,p);af.querySelectorAll('[data-unitlabel]').forEach(i=>i.value=p.unit);const du=af.querySelector('[data-dunits]');du.innerHTML=p.units.map(u=>`<option value="${u}">${u}</option>`).join('');du.value=p.unit;aCalc()}
   function openAdjust(pid){af.reset();fillProducts(aSel,pid||ids[0]);aMode('count');aPick();af.querySelector('[data-other]').classList.add('hidden');af.querySelector('[data-ref]').classList.remove('hidden');show('adjustModal');af.counted.focus()}
-  aSel.onchange=aPick;af.counted.oninput=aCalc;af.delta.oninput=aCalc;
+  aSel.onchange=aPick;af.counted.oninput=aCalc;af.delta.oninput=aCalc;af.querySelector('[data-dunits]').onchange=aCalc;
   af.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>aMode(b.dataset.mode));
   af.reason.onchange=()=>{const o=af.reason.value==='other';af.querySelector('[data-other]').classList.toggle('hidden',!o);af.querySelector('[data-ref]').classList.toggle('hidden',o);af.reason_other.required=o};
 

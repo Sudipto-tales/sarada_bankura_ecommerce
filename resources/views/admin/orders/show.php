@@ -136,7 +136,7 @@ include __DIR__ . '/../partials/header.php';
           <?php foreach ($items as $it): ?>
             <tr>
               <td><a class="flex items-center gap-3" href="<?= route('admin.products.show', ['id' => $it['product_id']]) ?>"><span class="ord-thumb"><?php if ($it['cover']): ?><img src="<?= e(base_url((string) $it['cover'])) ?>" alt=""><?php else: ?><i data-lucide="gem"></i><?php endif; ?></span>
-                <span><b><?= e((string) $it['product_name']) ?></b><small class="block muted text-xs"><?= e(implode(' · ', array_filter([$it['variant_name'], $it['sku']]))) ?></small></span></a></td>
+                <span><b><?= e((string) $it['product_name']) ?></b><small class="block muted text-xs"><?= e(implode(' · ', array_filter([$it['variant_name'], $it['sku'], !empty($it['pack_note']) ? '(' . $it['pack_note'] . ')' : null]))) ?></small></span></a></td>
               <td class="r whitespace-nowrap"><?= $qtyFmt($it['quantity']) ?> <?= e((string) $it['unit']) ?></td>
               <td class="r"><?= $inr($it['unit_price']) ?></td>
               <td class="r"><?= (float) $it['discount_amount'] > 0 ? '−' . $inr($it['discount_amount']) : '<span class="muted">—</span>' ?></td>

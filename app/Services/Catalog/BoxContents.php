@@ -103,6 +103,26 @@ final class BoxContents
         return ['pieces_per_box' => $int($product['pieces_per_box'] ?? null), 'piece_area' => $flt($product['piece_area'] ?? null)];
     }
 
+    /**
+     * Order line note for a quantity of boxes: "16 pcs, 62.00 sq ft", "43.04 sq ft" without a
+     * piece count, or null when the product isn't sold in sq ft packs.
+     */
+    public static function note(int $productId, int $variantId, float $qty): ?string
+    {
+        $p = \Vayu\Database\DB::selectOne('SELECT unit, pack_qty, pack_unit, pieces_per_box, piece_area FROM product_pricing WHERE product_id = ? ORDER BY id LIMIT 1', [$productId]);
+        $v = $variantId > 0 ? \Vayu\Database\DB::selectOne('SELECT unit, pack_qty, pack_unit, pieces_per_box, piece_area FROM product_variants WHERE id = ?', [$variantId]) : null;
+        $pack = (float) (($v['pack_qty'] ?? null) ?: ($p['pack_qty'] ?? 0));
+        $packUnit = (string) (($v['pack_unit'] ?? null) ?: ($p['pack_unit'] ?? ''));
+        $unit = strtolower(trim((string) (($v['unit'] ?? null) ?: ($p['unit'] ?? ''))));
+        if ($pack <= 0 || strtolower(trim($packUnit)) !== 'sq ft' || $unit === '' || $unit === 'sq ft' || $qty <= 0) {
+            return null;
+        }
+        $pieces = self::pick($v, $p)['pieces_per_box'];
+        $area = number_format($qty * $pack, 2, '.', ',') . ' sq ft';
+
+        return $pieces ? rtrim(rtrim(number_format($qty * $pieces, 3, '.', ''), '0'), '.') . ' pcs, ' . $area : $area;
+    }
+
     /** "4 pcs × 3.875 sq ft = 15.50 sq ft", or null when the piece count is unknown. */
     public static function label(?int $pieces, ?float $area, ?float $packQty): ?string
     {

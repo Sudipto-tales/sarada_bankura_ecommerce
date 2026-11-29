@@ -183,7 +183,7 @@ class InventoryController
                 if ($delta === null) {
                     throw new InventoryException('Enter how much to add or remove.');
                 }
-                $m = Inv::adjustBy($pid, $delta, $reason, $meta);
+                $m = Inv::adjustBy($pid, $delta, $reason, $meta + ['entered_unit' => (string) $request->input('entered_unit')]);
             } else {
                 $count = $this->number($request->input('counted'), 'Physical count', true);
                 if ($count === null) {
