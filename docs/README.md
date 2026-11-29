@@ -18,7 +18,7 @@ PHP framework. Production runs on Hostinger with **MariaDB/MySQL**. SQLite is fo
 | [storefront.md](storefront.md) | Public shop, cart, checkout, customer accounts | S1–S5 built |
 | [scenario-sets.md](scenario-sets.md) | Tiles that form one picture across boxes: buy one part or the full set | planned |
 | [tile-boxes.md](tile-boxes.md) | Box tiles: pieces per box × sq ft per piece, calculator in boxes and pieces | planned |
-| [delivery.md](delivery.md) | Delivery boys: assigned orders, load list, delivered with code, money at the door | planned |
+| [delivery.md](delivery.md) | Delivery boys: assigned orders, load list, delivered with code, money at the door | built |
 | [mobile-app.md](mobile-app.md) | Android app (Capacitor), Play Store, offline, push, APK release workflow | phases 1–4 built; Play submission next |
 | [usage.md](usage.md) · [architecture.md](architecture.md) · [features.md](features.md) · [realtime.md](realtime.md) | The Vayu framework itself | reference |
 
@@ -118,8 +118,8 @@ Seeders: `ProductCatalogSeeder`, `AttributeLibrarySeeder`, `CatalogExtrasSeeder`
   [scenario-sets.md](scenario-sets.md); design in `html/storefront/product.html`.
 - **Tile boxes** (pieces per box × sq ft per piece; calculator in boxes and pieces): plan in
   [tile-boxes.md](tile-boxes.md); design in `html/storefront/calculator.html`.
-- **Delivery screen** (delivery boys see only their assigned orders): plan in
-  [delivery.md](delivery.md); design in `html/admin/delivery.html`.
+- **Delivery boys**: staff notifications by WhatsApp API or app push (today the office gets a wa.me
+  button and the boy sees "New" badges on his list) — see [delivery.md](delivery.md).
 - **Dashboard order + money cards** and the **Online vs Offline store** card (`orders.channel`
   says where the sale happened; `payments.collected_via` says how the money came in — keep the two
   separate so nothing is counted twice).

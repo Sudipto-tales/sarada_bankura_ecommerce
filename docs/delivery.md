@@ -1,6 +1,6 @@
 # Delivery screen (delivery boys)
 
-**PRs 1–2 built** (`feature/delivery-access`: migration 000023, Delivery role, delivery-only lock, lead + helpers + date at dispatch, reassign; `feature/delivery-screen`: `/admin/delivery` with To deliver / Load list / Delivered, code check, can't deliver, optional photos, attempts + photos on the order page). `feature/delivery-money`: cash / UPI at the door through the ledger, Delivery boys list (Orders ▸ Delivery boys). **Next: PR 4 notifications + filters.** Final plan agreed with the owner 2026-11-29. Design reference: `html/admin/delivery.html`
+**Built** (PRs #32 access + assignment, #33 screen, #34 money at the door, PR 4 notifications + filters). Final plan agreed with the owner 2026-11-29. Design reference: `html/admin/delivery.html`
 (`?tab=todo|load|done`, `?sheet=deliver` / `?sheet=deliver&otp=wrong` / `?sheet=fail`, `?empty=1`;
 demo delivery code `123456`).
 
@@ -175,3 +175,15 @@ Times and "today" use IST (project rule), computed in PHP.
 - Delivery boys list: `GET /admin/staff/delivery?date=` (`orders.view` + `payments.view`), linked
   under Orders ▸ Delivery boys. "To go" = orders still dispatched to him planned for that day or earlier.
 - Order page, payments list and timeline label these "at the door by <name>".
+
+## As built (PR 4)
+
+- Admin notifications are one shared office feed, and delivery boys can't open it. So:
+  - **Office → boy:** after dispatch or reassign to our delivery boy, the order page shows "Tell Raju —
+    Send on WhatsApp" (wa.me link with order number, customer, area and the `/admin/delivery` link).
+    Staff aren't on the WhatsApp API.
+  - **On his screen:** orders given to him since he last opened the list get a **New** badge and a
+    "N new orders given to you" line (last-seen time kept in his session).
+  - **Boy → office:** `delivery.failed` in the bell feed (label "Couldn’t deliver", truck icon, links to the order).
+- Order list filters: `?delivery=<boy id>` and `?delivery=failed` (still dispatched with a failed try).
+- Not built: push / WhatsApp API messages to staff.

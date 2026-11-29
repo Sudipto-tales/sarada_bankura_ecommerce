@@ -63,6 +63,7 @@ $sheetOrder = $sheet['order'] ?? null;
     <?php endif; endforeach; ?>
 
     <?php if ($tab === 'todo'): ?>
+      <?php if ($newCount > 0): ?><p class="rounded-2xl px-4 py-3 text-[13.5px] font-semibold bg-mint text-[#1f6a45] flex gap-2 items-center" role="status"><i data-lucide="bell-ring" class="w-4 h-4"></i><?= $newCount ?> new order<?= $newCount === 1 ? '' : 's' ?> given to you</p><?php endif; ?>
       <?php if (!$orders): ?>
         <div class="dl-panel rounded-[22px] p-8 text-center mt-2"><div class="w-14 h-14 mx-auto rounded-2xl bg-mint grid place-items-center text-[#1f7a4d]"><i data-lucide="party-popper"></i></div>
           <h2 class="font-extrabold text-[18px] mt-3">Nothing to deliver</h2><p class="text-[13.5px] text-muted mt-1">The office will assign new orders here.</p></div>
@@ -73,6 +74,7 @@ $sheetOrder = $sheet['order'] ?? null;
         <article class="dl-panel rounded-[22px] p-4" id="o<?= $o['id'] ?>">
           <div class="flex items-start gap-2">
             <div class="min-w-0 flex-1"><p class="text-[11.5px] font-semibold text-muted dl-num"><?= e($o['number']) ?></p><h2 class="font-extrabold text-[18px] leading-tight mt-0.5"><?= e($o['name']) ?></h2></div>
+            <?php if (!empty($o['is_new'])): ?><span class="dl-badge bg-[#1f7a4d] text-white">New</span><?php endif; ?>
             <?php if (!$o['is_lead']): ?><span class="dl-badge bg-stone-200 text-stone-600">Helper</span><?php elseif ($o['late']): ?><span class="dl-badge bg-orange-100 text-orange-800">From <?= e(date('j M', (int) strtotime($o['planned']))) ?></span><?php else: ?><span class="dl-badge bg-amber-100 text-amber-800">Today</span><?php endif; ?>
           </div>
           <?php if ($o['attempts'] > 0): ?><p class="mt-2 text-[12.5px] rounded-xl bg-orange-50 text-orange-800 px-3 py-2 flex gap-2"><i data-lucide="rotate-ccw" class="w-4 h-4 shrink-0 mt-px"></i>Try <?= $o['attempts'] + 1 ?><?= $o['last_fail'] ? ' · last time: ' . e($o['last_fail']) : '' ?></p><?php endif; ?>

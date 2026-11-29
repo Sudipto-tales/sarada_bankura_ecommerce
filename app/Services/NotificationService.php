@@ -25,6 +25,7 @@ final class NotificationService
         'order.stock_issue' => ['Stock not deducted', 'package-x', 'stock'],
         'payment.submitted' => ['Payment to verify', 'badge-indian-rupee', 'system'],
         'system.check_failed' => ['System check failed', 'octagon-alert', 'system'],
+        'delivery.failed' => ['Couldn’t deliver', 'truck', 'system'],
     ];
     public const TABS = ['all', 'unread', 'stock', 'system'];
 

@@ -11,7 +11,7 @@ $url = static function (array $over = []) use ($f): string {
     return route('admin.orders') . ($q ? '?' . http_build_query($q) : '');
 };
 $all = array_sum($counts);
-$hasFilters = $f['status'] !== '' || $f['payment'] !== '' || $f['channel'] !== '' || $f['q'] !== '';
+$hasFilters = $f['status'] !== '' || $f['payment'] !== '' || $f['channel'] !== '' || $f['q'] !== '' || $f['delivery'] !== '';
 
 include __DIR__ . '/../partials/header.php';
 ?>
@@ -38,6 +38,7 @@ include __DIR__ . '/../partials/header.php';
   <?php if ($f['status'] !== ''): ?><input type="hidden" name="status" value="<?= e($f['status']) ?>"><?php endif; ?>
   <select class="btn" name="payment" aria-label="Payment"><option value="">Any payment</option><?php foreach (['due' => 'Money due', 'verify' => 'To verify', 'unpaid' => 'Unpaid', 'partially_paid' => 'Partly paid', 'paid' => 'Paid', 'overpaid' => 'Overpaid', 'refund' => 'Refund due', 'refunded' => 'Refunded'] as $k => $l): ?><option value="<?= $k ?>"<?= $f['payment'] === $k ? ' selected' : '' ?>><?= $l ?></option><?php endforeach; ?></select>
   <select class="btn" name="channel" aria-label="Channel"><option value="">Online &amp; offline</option><option value="offline"<?= $f['channel'] === 'offline' ? ' selected' : '' ?>>Offline store</option><option value="online"<?= $f['channel'] === 'online' ? ' selected' : '' ?>>Online store</option></select>
+  <?php if ($deliveryStaff): ?><select class="btn" name="delivery" aria-label="Delivery"><option value="">Any delivery</option><option value="failed"<?= $f['delivery'] === 'failed' ? ' selected' : '' ?>>Failed delivery</option><?php foreach ($deliveryStaff as $ds): ?><option value="<?= (int) $ds['id'] ?>"<?= $f['delivery'] === (string) $ds['id'] ? ' selected' : '' ?>>Delivery boy: <?= e($ds['name']) ?></option><?php endforeach; ?></select><?php endif; ?>
   <?php if ($hasFilters): ?><a class="linkbtn" href="<?= route('admin.orders') ?>"><i data-lucide="x"></i>Clear</a><?php endif; ?>
   <label class="search-in"><i data-lucide="search"></i><input name="q" value="<?= e($f['q']) ?>" placeholder="Order no., customer or mobile…" autocomplete="off"></label>
 </form>

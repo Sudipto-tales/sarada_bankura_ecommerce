@@ -23,6 +23,18 @@ class DeliveryController
         $uid = $this->uid();
         $tab = in_array($request->query('tab'), ['todo', 'load', 'done'], true) ? (string) $request->query('tab') : 'todo';
         $orders = Delivery::myOrders($uid);
+        // "New" = given to him since he last opened the list (kept in his session).
+        $seenKey = 'delivery_seen_' . $uid;
+        $seen = (string) (session()->get($seenKey) ?? '');
+        $newCount = 0;
+        foreach ($orders as &$o) {
+            $o['is_new'] = $seen !== '' && $o['assigned_at'] > $seen;
+            $newCount += $o['is_new'] ? 1 : 0;
+        }
+        unset($o);
+        if ($tab === 'todo' && !$request->query('deliver') && !$request->query('fail')) {
+            session()->put($seenKey, date('Y-m-d H:i:s'));
+        }
         $done = Delivery::doneOn($uid);
         $byId = array_column($orders, null, 'id');
         $sheet = null;
@@ -42,6 +54,7 @@ class DeliveryController
             'sheet' => $sheet,
             'reasons' => Delivery::FAIL_REASONS,
             'today' => Delivery::today(),
+            'newCount' => $newCount,
             'taken' => DoorPayments::takenBy($uid, Delivery::today()),
             'oldMoney' => (array) (session()->get('_old_money') ?? []),
             'upiReady' => \App\Services\Payment\Accounts::defaultUpi() !== null,
