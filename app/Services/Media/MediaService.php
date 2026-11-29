@@ -29,8 +29,8 @@ final class MediaService
     public const MAX_EDGE = 2400;
     public const THUMB_EDGE = 480;
 
-    public const OWNER_TYPES = ['product', 'variant', 'brand', 'category', 'review', 'payment_attempt', 'order'];
-    public const ROLES = ['cover', 'gallery', 'room', 'video', 'logo', 'photo', 'proof', 'document']; // room = lifestyle shot (storefront hover + hero)
+    public const OWNER_TYPES = ['product', 'variant', 'brand', 'category', 'review', 'payment_attempt', 'order', 'set'];
+    public const ROLES = ['cover', 'gallery', 'room', 'video', 'logo', 'photo', 'proof', 'document', 'swatch', 'scenario', 'banner']; // room = lifestyle shot (storefront hover + hero); swatch/scenario/banner = scenario sets
 
     private const PUBLIC_DIR = 'assets/uploads/media';
 
@@ -771,6 +771,9 @@ final class MediaService
                 case 'category':
                     $c = DB::selectOne('SELECT name FROM product_categories WHERE id = ?', [$id]);
                     return $c ? ['Category ' . $c['name'], route('admin.categories')] : ['Deleted category #' . $id, null];
+                case 'set':
+                    $s = DB::selectOne('SELECT name FROM product_sets WHERE id = ?', [$id]);
+                    return $s ? ['Set ' . $s['name'], route('admin.sets.edit', ['id' => $id])] : ['Deleted set #' . $id, null];
             }
         } catch (\Throwable $e) {
         }
