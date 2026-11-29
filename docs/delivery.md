@@ -1,6 +1,6 @@
 # Delivery screen (delivery boys)
 
-**Planned, not built (2026-11-28).** Design reference: `html/admin/delivery.html`
+**Planned, not built. Final plan agreed with the owner 2026-11-29.** Design reference: `html/admin/delivery.html`
 (`?tab=todo|load|done`, `?sheet=deliver` / `?sheet=deliver&otp=wrong` / `?sheet=fail`, `?empty=1`;
 demo delivery code `123456`).
 
@@ -13,13 +13,44 @@ invoices, payments, stock, customers and every other order stay hidden.
 
 Couriers keep working as today (courier name + tracking at dispatch).
 
-## Defaults used (owner to confirm)
+## Owner decisions (2026-11-29)
 
-1. **Money at the door:** yes, allowed. He records cash or UPI (+ UTR); it stays **"to confirm"**
-   until the office confirms it when he hands the money over. Only then does it become a payment.
-2. **Several delivery boys:** orders are assigned to one person at dispatch.
-3. **Proof:** the customer's 6-digit delivery code is required. A photo of the unloaded goods is
-   optional. "Delivered without a code" stays an office-only action (as today, with a written reason).
+1. **Money at the door marks the order paid, and that's final.** When the delivery boy takes cash
+   (or UPI) he records it and the order becomes **Paid** (or part-paid) straight away. No office
+   approval and no cash-handover step.
+2. **Photo proof is optional** (up to 3 photos), for Delivered and for Can't deliver.
+3. **Several delivery boys:** each order has **one lead** (responsible for the code and the money)
+   and optional **helpers** who see the same order but can't mark it.
+4. **A delivery boy sees only today's deliveries** (IST). Orders planned for later appear on the day.
+5. **No delivery or unloading charges** at the door, and **no cash alerts**.
+6. **Delivery boys list (office):** each boy shows **today's deliveries** (delivered / to go / failed)
+   and **today's amount received** (cash + UPI), with a date picker to look at another day.
+7. The customer's 6-digit delivery code stays required. "Delivered without a code" stays office-only.
+
+### Money rules
+
+| Case | What happens |
+| --- | --- |
+| Cash, full due | Payment row `method = cash`, `collected_via = door`, `collected_by = him` → order Paid |
+| Cash, less than due | Same, for the amount taken → order part-paid; "₹X still due" stays on the order |
+| UPI at the door | He types the UTR (12 digits) → order Paid. A UTR already used on another payment is refused |
+| More than due | Refused ("Due is only ₹X") |
+| Mistake | He can't undo. Office reverses it on the order with a written reason (existing reversal path) |
+
+### Photo rules
+
+- Optional, up to 3, taken with the phone camera from the sheet (`<input capture>`), shrunk in the
+  browser to 1600 px JPEG (~300 KB) before upload, one file per request (framework limit).
+- Stored on the private disk, shown on the order detail.
+
+### Several delivery boys
+
+- **Dispatch:** "Our delivery: Lead [Raju ▾] · Helpers [Bapi ✕] [+]" and the planned date (default today).
+- **Lead** sees the order with every button. **Helpers** see the card read-only (address, items, call);
+  only the lead marks Delivered / Can't deliver or takes money.
+- **Reassign / change date** (office, while dispatched) moves the lead; money already taken stays
+  recorded against whoever took it.
+- Load list is per lead (his van), for today.
 
 ## Fit with the existing system
 
@@ -36,15 +67,15 @@ Couriers keep working as today (courier name + tracking at dispatch).
 
 ## Access
 
-- New permissions: `delivery.view` (own assigned orders) and `delivery.collect` (record money at
-  the door). New seeded role **Delivery** = `delivery.view`, `delivery.collect`, `orders.deliver`.
+- New permissions: `delivery.view` (own assigned orders, as lead or helper) and `delivery.collect`
+  (record money at the door). New seeded role **Delivery** = `delivery.view`, `delivery.collect`, `orders.deliver`.
 - **Delivery-only lock:** admin-access phase 5 (`can:` on every route) isn't built, and until then
   any staff login opens every page. So this ships with a small middleware, `DeliveryOnly`: a staff
   member whose permissions are **all** within the Delivery role can open only `/admin/delivery…`,
   `/admin/account…` and Log out; everything else gives 403. Login sends them straight to
   `/admin/delivery`. Phase 5 later replaces it with normal `can:` checks.
-- Every delivery endpoint loads the order with `WHERE assigned_to = me AND status = dispatched`
-  and answers 404 otherwise. Delivered history shows the last 7 days, without phone or address.
+- Every delivery endpoint loads the order with `WHERE status = dispatched AND (assigned_to = me OR
+  I am a helper)` and answers 404 otherwise; marking and money need `assigned_to = me`. The Delivered tab shows today only, without phone or address.
 - Owner / Order manager can also open the page (to see what a delivery boy sees).
 
 ## Office side
@@ -54,23 +85,25 @@ Couriers keep working as today (courier name + tracking at dispatch).
   customer gets the delivery code as today.
 - **Reassign / change date** on the order detail delivery card while the order is dispatched.
 - **Order list filter:** "Delivery boy" and "Failed delivery".
-- **Order detail delivery card:** assignee, planned date, attempts with reasons, photo, money
-  "to confirm" with **Confirm** / **Not received** buttons (`payments.verify`).
-- **Payments page:** new tab **From delivery** listing everything still "to confirm", grouped by
-  delivery boy, so the office counts the cash he hands over in one go.
+- **Order detail delivery card:** lead, helpers, planned date, attempts with reasons, photos, door
+  payments with who took them.
+- **Delivery boys list** (Staff → Delivery boys): one row per boy with today's delivered / to go /
+  failed and **amount received today** (cash, UPI, total), a date picker, and a link to that day's
+  orders and payments.
 
 ## Delivery boy's screen
 
 | Tab | Shows |
 | --- | --- |
-| **To deliver** | His dispatched orders, grouped Today / Tomorrow / later by `planned_date` (IST). Card: order number, customer, address + landmark, office note, Call / WhatsApp / Map, items (qty, unit, pieces), "Collect ₹X" or "Fully paid", earlier failed tries |
+| **To deliver** | His dispatched orders planned for **today** (IST) only, plus earlier days' orders still not delivered. Card: order number, customer, address + landmark, office note, Call / WhatsApp / Map, items (qty, unit, pieces), "Collect ₹X" or "Fully paid", earlier failed tries |
 | **Load list** | Every product across **today's** orders added up (e.g. "Ivory Cream 600×600 · Polished — 37 boxes, 148 pcs") with which order each part is for, and a tick per item. Ticks are kept in the phone only (localStorage), not in the database |
-| **Delivered** | His last 7 days: time, code used, money collected and whether the office confirmed it |
+| **Delivered** | Today only: time, money collected; header shows today's count and amount received |
 
-**Delivered:** sheet with 6 code boxes (paste works). If money is due: Cash / UPI, amount (prefilled
-with the due amount, editable), UTR for UPI. Optional photo. Wrong code → "Wrong code. N tries
+**Delivered:** sheet with 6 code boxes (paste works), optional photos (up to 3). If money is due:
+Cash / UPI / Not collected, amount (prefilled with the due amount, editable, not above it), UTR for UPI. Wrong code → "Wrong code. N tries
 left." On success: `delivered` transition, `delivery_attempts` row, `delivery_collections` row if
-money was taken, customer's order page shows Delivered.
+money was taken (a payment through `Payment\Ledger`, so the order shows Paid at once), customer's
+order page shows Delivered.
 
 **Can't deliver:** reasons (not at home, phone not answered, wrong address, asked for another day,
 refused, damaged on the way, vehicle problem) + optional note. Order stays `dispatched`;
@@ -80,48 +113,42 @@ cancelled the existing return / restock flow applies.
 
 ## Database — migration 000023
 
-(000021 scenario sets, 000022 tile boxes.)
+(000021 scenario sets, 000022 tile boxes, 000024 order line pack note.)
 
 ```
-order_deliveries     + assigned_to bigint nullable index     -- admin_users.id
+order_deliveries     + assigned_to bigint nullable index     -- lead, admin_users.id
                      + assigned_at datetime nullable
                      + planned_date date nullable            -- IST date
                      + attempts integer default 0
-delivery_attempts    id, order_id idx, admin_user_id idx, outcome (delivered|failed), reason, note,
-                     photo_media_id nullable, created_at
-delivery_collections id, order_id idx, admin_user_id idx, amount decimal(12,2), method (cash|upi),
-                     utr nullable, status (to_confirm|confirmed|rejected) default to_confirm,
-                     payment_id nullable, decided_by nullable, decided_at nullable, note, created_at
+delivery_helpers     id, order_id idx, admin_user_id idx, created_at
+delivery_attempts    id, order_id idx, admin_user_id idx, outcome (delivered|failed), reason, note, created_at
+delivery_photos      id, order_id idx, attempt_id nullable idx, media_id, admin_user_id, created_at
+payments             + collected_via string default 'office'  -- office | door
+                     + collected_by bigint nullable index     -- delivery boy
 ```
 
-Confirming a collection creates the `payments` row through `Order\PaymentService` (still the only
-writer of money columns) with `collected_via = 'door'`. "Not received" sets `rejected` and needs a note.
+Door payments are written by `Payment\Ledger` (still the only writer of money), so
+`orders.paid_amount` / `due_amount` update the usual way.
 
 ## Code
 
 | Where | What |
 | --- | --- |
 | `Delivery\DeliveryService` (new) | `assign()`, `myOrders()`, `loadList()`, `markDelivered()` (OTP check → `OrderService::transition()`), `markFailed()`; only writer of `delivery_attempts` and the new `order_deliveries` columns |
-| `Delivery\Collections` (new) | `record()`, `confirm()` → `PaymentService`, `reject()`; only writer of `delivery_collections` |
+| `Delivery\DoorPayments` (new) | `record()` → `Payment\Ledger` (paid at once); `dailySummary(date)` per delivery boy for the Delivery boys list |
 | `Middleware\DeliveryOnly` (new) | the lock above |
 | `Admin\DeliveryController` + `resources/views/admin/delivery/*` | the screen, sheets as small forms (works without JS for Delivered / Can't deliver) |
 | Order dispatch dialog, order detail, order list, payments page | office side above |
 | `config/permissions.php`, `Roles` seed | new permissions + Delivery role |
-| Photo | `MediaService`, one file per request (framework limit), stored private |
+| Photo | browser shrink → `MediaService` (one file per request), private disk; `delivery_photos` written by `DeliveryService` |
 
 Times and "today" use IST (project rule), computed in PHP.
 
 ## PRs
 
-1. Migration 000023, permissions + Delivery role, `DeliveryOnly`, dispatch assignment, reassign, tests
-   (lock covers every admin route; other people's orders give 404).
-2. Delivery screen: To deliver, Delivered (OTP), Can't deliver, Load list, history; tests.
-3. Money at the door: `delivery_collections`, office confirm / reject, Payments "From delivery" tab.
-4. Photo proof and notifications (`delivery.assigned` in the delivery boy's inbox, `delivery.failed`,
-   `delivery.collected` for the office).
-
-## Open questions
-
-1. Confirm the three defaults above.
-2. Should a delivery boy see **tomorrow's** orders already (as in the design), or only today's?
-3. Delivery charges or unloading charges collected separately at the door — do they exist?
+1. Migration 000023, permissions + Delivery role, `DeliveryOnly`, dispatch with lead + helpers,
+   reassign, tests (lock covers every admin route; other people's orders give 404; helper can't mark).
+2. Delivery screen: To deliver (today), Delivered (OTP + optional photos), Can't deliver, Load list.
+3. Money at the door: paid at once through the ledger, part payments, UPI UTR, office reversal;
+   Delivery boys list with today's deliveries and amount received.
+4. Notifications: `delivery.assigned` to the boy, `delivery.failed` to the office.
