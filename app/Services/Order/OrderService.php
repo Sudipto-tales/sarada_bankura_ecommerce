@@ -363,6 +363,7 @@ final class OrderService
                 'unit' => ($v['unit'] ?? null) ?: ($p['unit'] ?: null),
                 'quantity' => $qty,
                 'unit_price' => $price,
+                'pack_note' => \App\Services\Catalog\BoxContents::note($pid, $vid, $qty),
                 'discount_amount' => $lineDisc,
                 'line_total' => round(max(0.0, $gross - $lineDisc), 2),
                 'hsn_code' => $hsn !== '' ? $hsn : null,
@@ -370,6 +371,9 @@ final class OrderService
                 'replacement_allowed' => (int) ($policy['replacement_allowed'] ?? 0),
                 'return_days' => (int) ($policy['return_days'] ?? 0),
                 'replacement_days' => (int) ($policy['replacement_days'] ?? 0),
+                // Scenario set the box came from (docs/scenario-sets.md); 0 / null = none.
+                'set_id' => max(0, (int) ($r['set_id'] ?? 0)),
+                'set_name' => blank_to_null(mb_substr(trim((string) ($r['set_name'] ?? '')), 0, 150)),
             ];
         }
         if (!$out && !$err) {

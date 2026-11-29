@@ -17,6 +17,9 @@ use Vayu\Database\DB;
  */
 final class InventoryService
 {
+    /** Unit for loose tiles from a box (breakage write-offs). */
+    public const PIECE = 'piece';
+
     public const TYPES = [
         'opening' => 'Opening stock',
         'stock_in' => 'Stock in',
@@ -64,8 +67,28 @@ final class InventoryService
         if (self::sameUnit($from, $to)) {
             return 1.0;
         }
-        $p = DB::table('product_pricing')->where('product_id', $productId)->first(['unit', 'pack_qty', 'pack_unit']);
+        $p = DB::table('product_pricing')->where('product_id', $productId)->first(['unit', 'pack_qty', 'pack_unit', 'pieces_per_box']);
         $pack = $p ? (float) $p['pack_qty'] : 0.0;
+        // Tile boxes (docs/tile-boxes.md): 1 piece = 1/N box, or pack_qty/N sq ft. Stock stays in boxes.
+        $pieces = $p ? (int) ($p['pieces_per_box'] ?? 0) : 0;
+        if ($pieces > 0 && $p['unit'] && (self::sameUnit($from, self::PIECE) || self::sameUnit($to, self::PIECE))) {
+            $perPiece = static function (string $u) use ($p, $pack, $pieces): ?float {
+                if (self::sameUnit($u, (string) $p['unit'])) {
+                    return 1 / $pieces;
+                }
+                if ($pack > 0 && $p['pack_unit'] && self::sameUnit($u, (string) $p['pack_unit'])) {
+                    return $pack / $pieces;
+                }
+
+                return null;
+            };
+            if (self::sameUnit($from, self::PIECE) && ($f = $perPiece($to)) !== null) {
+                return $f;
+            }
+            if (self::sameUnit($to, self::PIECE) && ($f = $perPiece($from)) !== null) {
+                return 1 / $f;
+            }
+        }
         if ($p && $pack > 0 && $p['unit'] && $p['pack_unit']) {
             if (self::sameUnit($from, (string) $p['unit']) && self::sameUnit($to, (string) $p['pack_unit'])) {
                 return $pack;            // 1 box = 10.76 sq ft
@@ -86,9 +109,9 @@ final class InventoryService
             return [];
         }
         $units = [(string) $stock['unit']];
-        $p = DB::table('product_pricing')->where('product_id', $productId)->first(['unit', 'pack_qty', 'pack_unit']);
-        if ($p && (float) $p['pack_qty'] > 0) {
-            foreach ([$p['unit'], $p['pack_unit']] as $u) {
+        $p = DB::table('product_pricing')->where('product_id', $productId)->first(['unit', 'pack_qty', 'pack_unit', 'pieces_per_box']);
+        if ($p && ((float) $p['pack_qty'] > 0 || (int) ($p['pieces_per_box'] ?? 0) > 0)) {
+            foreach ([$p['unit'], $p['pack_unit'], (int) ($p['pieces_per_box'] ?? 0) > 0 ? self::PIECE : null] as $u) {
                 if ($u && !in_array(strtolower((string) $u), array_map('strtolower', $units), true)) {
                     try {
                         self::conversionFactor($productId, (string) $u, (string) $stock['unit']);
@@ -211,6 +234,14 @@ final class InventoryService
 
         return self::atomic(function () use ($productId, $delta, $reason, $meta): array {
             $stock = self::lock($productId);
+            // Entered in another unit (e.g. broken tiles in pieces): convert to the stock unit.
+            $entered = trim((string) ($meta['entered_unit'] ?? ''));
+            unset($meta['entered_unit']);
+            if ($entered !== '' && !self::sameUnit($entered, (string) $stock['unit'])) {
+                $factor = self::conversionFactor($productId, $entered, (string) $stock['unit']);
+                $meta += ['entered_qty' => $delta, 'entered_unit' => $entered, 'conversion_factor' => $factor];
+                $delta = round($delta * $factor, self::SCALE);
+            }
             if ((float) $stock['quantity'] + $delta < -0.0005) {
                 throw new InventoryException('Cannot remove ' . self::qty(abs($delta)) . ' ' . $stock['unit'] . ' — only ' . self::qty((float) $stock['quantity']) . ' in stock.');
             }

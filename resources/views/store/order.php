@@ -95,7 +95,7 @@ $retLabel = ['submitted' => 'We’re reviewing your request', 'approved' => 'App
             <span class="relative shrink-0 w-16 h-16 rounded-xl overflow-hidden bg-cream"><?= store_img($it['image'], (string) $it['product_name'], 'absolute inset-0 w-full h-full object-cover') ?></span>
             <div class="flex-1 min-w-0">
               <?php if ($it['slug']): ?><a href="<?= e(store_url('/product/' . rawurlencode((string) $it['slug']))) ?>" class="font-semibold hover:text-teal"><?= e((string) $it['product_name']) ?></a><?php else: ?><b><?= e((string) $it['product_name']) ?></b><?php endif; ?>
-              <p class="text-[12.5px] text-ink-400"><?= $it['variant_name'] ? e((string) $it['variant_name']) . ' · ' : '' ?>SKU <?= e((string) $it['sku']) ?></p>
+              <p class="text-[12.5px] text-ink-400"><?= $it['variant_name'] ? e((string) $it['variant_name']) . ' · ' : '' ?>SKU <?= e((string) $it['sku']) ?><?= !empty($it['pack_note']) ? ' · ' . e((string) $it['pack_note']) : '' ?></p>
               <p class="text-[13px] text-ink-500"><?= e($num($it['quantity'])) ?> <?= e((string) $it['unit']) ?> × <?= e(store_inr($it['unit_price'])) ?></p>
             </div>
             <p class="font-semibold whitespace-nowrap"><?= e(store_inr($it['line_total'])) ?></p>

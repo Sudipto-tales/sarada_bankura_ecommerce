@@ -119,12 +119,70 @@ final class Cart
         } else {
             DB::table('cart_items')->insert([
                 'cart_id' => $cart['id'], 'product_id' => $productId, 'variant_id' => $info['variant_id'], 'quantity' => $q,
-                'price_at_add' => $info['price'], 'created_at' => $now, 'updated_at' => $now,
+                'price_at_add' => $info['price'], 'set_id' => ScenarioSet::activeSetOf($productId), 'created_at' => $now, 'updated_at' => $now,
             ]);
         }
         self::touch((int) $cart['id']);
 
         return ['ok' => true, 'count' => self::count(), 'qty' => $q, 'name' => $info['name'], 'unit' => $info['unit']];
+    }
+
+    /**
+     * Full scenario set (docs/scenario-sets.md): adds $qty boxes of every part, tagged with the set,
+     * in one transaction — or nothing when any part can't be bought or is out of stock.
+     *
+     * @return array{ok: bool, error?: string, count: int, qty?: float, name?: string, parts?: int}
+     */
+    public static function addSet(int $setId, mixed $qty, ?string $ip = null, ?string $ua = null): array
+    {
+        $set = DB::selectOne("SELECT id, name FROM product_sets WHERE id = ? AND status = 'active'", [$setId]);
+        $items = $set ? DB::select('SELECT product_id FROM product_set_items WHERE set_id = ? ORDER BY sort, id', [$setId]) : [];
+        if ($set === null || count($items) < 2) {
+            return ['ok' => false, 'error' => 'This set is not available.', 'count' => self::count()];
+        }
+        $n = is_numeric($qty) ? (float) $qty : 0.0;
+        if ($n < 1 || $n > 999 || floor($n) !== $n) {
+            return ['ok' => false, 'error' => 'Choose a whole number of sets.', 'count' => self::count()];
+        }
+        $cart = self::current();
+        $plan = [];
+        foreach ($items as $it) {
+            $pid = (int) $it['product_id'];
+            $info = Purchasable::check($pid, 0);
+            if (!$info['ok']) {
+                return ['ok' => false, 'error' => 'The full set can’t be added: ' . ($info['name'] !== '' ? $info['name'] . ' — ' : '') . $info['reason'], 'count' => self::count()];
+            }
+            if ($info['stock'] === 'out') {
+                return ['ok' => false, 'error' => 'The full set can’t be added: ' . $info['name'] . ' is out of stock.', 'count' => self::count()];
+            }
+            $line = $cart !== null ? DB::selectOne('SELECT * FROM cart_items WHERE cart_id = ? AND product_id = ? AND variant_id = ?', [$cart['id'], $pid, $info['variant_id']]) : null;
+            [$q, $err] = Purchasable::quantity($info, ($line !== null ? (float) $line['quantity'] : 0.0) + $n);
+            if ($err !== null) {
+                return ['ok' => false, 'error' => 'The full set can’t be added: ' . $info['name'] . ' — ' . $err, 'count' => self::count()];
+            }
+            $plan[] = [$pid, $info, $line, $q];
+        }
+        $new = count(array_filter($plan, static fn($x) => $x[2] === null));
+        if ($cart !== null && self::count() + $new > self::MAX_LINES) {
+            return ['ok' => false, 'error' => 'Your bag can hold up to ' . self::MAX_LINES . ' different stones.', 'count' => self::count()];
+        }
+        $cart ??= self::currentOrCreate($ip, $ua);
+        $now = date('Y-m-d H:i:s');
+        DB::transaction(static function () use ($plan, $cart, $setId, $now): void {
+            foreach ($plan as [$pid, $info, $line, $q]) {
+                if ($line !== null) {
+                    DB::update('UPDATE cart_items SET quantity = ?, set_id = ?, updated_at = ? WHERE id = ?', [$q, $setId, $now, $line['id']]);
+                } else {
+                    DB::table('cart_items')->insert([
+                        'cart_id' => $cart['id'], 'product_id' => $pid, 'variant_id' => $info['variant_id'], 'quantity' => $q,
+                        'price_at_add' => $info['price'], 'set_id' => $setId, 'created_at' => $now, 'updated_at' => $now,
+                    ]);
+                }
+            }
+        });
+        self::touch((int) $cart['id']);
+
+        return ['ok' => true, 'count' => self::count(), 'qty' => $n, 'name' => (string) $set['name'], 'parts' => count($plan)];
     }
 
     /**
@@ -215,7 +273,7 @@ final class Cart
                     } elseif ((int) DB::table('cart_items')->where('cart_id', $gid)->count() < self::MAX_LINES) {
                         DB::table('cart_items')->insert([
                             'cart_id' => $gid, 'product_id' => $l['product_id'], 'variant_id' => $l['variant_id'], 'quantity' => $l['quantity'],
-                            'price_at_add' => $l['price_at_add'], 'created_at' => $now, 'updated_at' => $now,
+                            'price_at_add' => $l['price_at_add'], 'set_id' => (int) ($l['set_id'] ?? 0), 'created_at' => $now, 'updated_at' => $now,
                         ]);
                     }
                 }
@@ -295,6 +353,7 @@ final class Cart
             }
             $out[] = $info + [
                 'line_id' => (int) $r['id'],
+                'set_id' => (int) ($r['set_id'] ?? 0),
                 'qty' => $qty,
                 'line_total' => $line,
                 'savings' => $ok && $info['compare'] ? round($qty * ($info['compare'] - $info['price']), 2) : 0.0,
@@ -317,19 +376,24 @@ final class Cart
      * without one), so the bag never promises a total the order would not have.
      *
      * @param list<array<string,mixed>> $lines
-     * @return array{subtotal: float, savings: float, tax_rate: float, tax: float, total: float, advance: float, coverage: float, count: int, blocked: int}
+     * Complete scenario sets take the set discount off before GST (ScenarioSet::groups, docs/scenario-sets.md).
+     *
+     * @return array{subtotal: float, savings: float, set_discount: float, tax_rate: float, tax: float, total: float, advance: float, coverage: float, count: int, blocked: int}
      */
     public static function totals(array $lines): array
     {
         $ok = array_filter($lines, fn ($l) => $l['line_ok']);
         $subtotal = round(array_sum(array_column($ok, 'line_total')), 2);
+        $setDiscount = min($subtotal, round(array_sum(array_column(ScenarioSet::groups($lines), 'discount')), 2));
+        $taxable = round($subtotal - $setDiscount, 2);
         $rate = self::taxRate();
-        $tax = $rate > 0 ? round($subtotal * $rate / 100, 2) : 0.0;
-        $total = round($subtotal + $tax, 2);
+        $tax = $rate > 0 ? round($taxable * $rate / 100, 2) : 0.0;
+        $total = round($taxable + $tax, 2);
 
         return [
             'subtotal' => $subtotal,
             'savings' => round(array_sum(array_column($ok, 'savings')), 2),
+            'set_discount' => $setDiscount,
             'tax_rate' => $rate,
             'tax' => $tax,
             'total' => $total,

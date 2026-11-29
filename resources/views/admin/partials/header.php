@@ -2,7 +2,7 @@
 $active = $active ?? '';
 $title = $title ?? 'Admin';
 $nav = static fn(string ...$keys): string => in_array($active, $keys, true) ? ' active' : '';
-$productKeys = ['products', 'products.create', 'products.import', 'variants', 'categories', 'attributes', 'units', 'brands', 'tags', 'reviews'];
+$productKeys = ['products', 'products.create', 'products.import', 'variants', 'categories', 'attributes', 'units', 'brands', 'tags', 'sets', 'reviews'];
 $productsOpen = in_array($active, $productKeys, true);
 $inventoryOpen = str_starts_with($active, 'inventory');
 $customersOpen = str_starts_with($active, 'customers');
@@ -94,6 +94,7 @@ try {
         <a class="subitem<?= $nav('units') ?>" href="<?= route('admin.units') ?>">Units</a>
         <a class="subitem<?= $nav('brands') ?>" href="<?= route('admin.brands') ?>">Brands</a>
         <a class="subitem<?= $nav('tags') ?>" href="<?= route('admin.tags') ?>">Tags</a>
+        <a class="subitem<?= $nav('sets') ?>" href="<?= route('admin.sets.index') ?>">Scenario sets</a>
         <a class="subitem<?= $nav('reviews') ?>" href="<?= route('admin.reviews') ?>">Reviews &amp; ratings</a>
       </div>
     </details>

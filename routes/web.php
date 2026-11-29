@@ -55,6 +55,7 @@ $router->group(['middleware' => [\App\Middleware\StoreOpen::class, \App\Middlewa
     // S3 bag, calculator, saved (guest shortlist in localStorage; the server only renders its cards).
     $router->get('/cart', [\App\Controllers\Store\CartController::class, 'show'])->name('store.cart');
     $router->post('/cart/add', [\App\Controllers\Store\CartController::class, 'add'])->name('store.cart.add');
+    $router->post('/cart/add-set', [\App\Controllers\Store\CartController::class, 'addSet'])->name('store.cart.add-set');
     $router->post('/cart/update', [\App\Controllers\Store\CartController::class, 'update'])->name('store.cart.update');
     $router->post('/cart/remove', [\App\Controllers\Store\CartController::class, 'remove'])->name('store.cart.remove');
     $router->get('/calculator', [\App\Controllers\Store\CartController::class, 'calculator'])->name('store.calculator');
@@ -172,6 +173,14 @@ $router->group(['prefix' => 'admin', 'middleware' => [\App\Middleware\AdminAuth:
     $router->post('/tags', [TagController::class, 'store'])->name('admin.tags.store');
     $router->post('/tags/{id}/update', [TagController::class, 'update'])->name('admin.tags.update');
     $router->post('/tags/{id}/delete', [TagController::class, 'destroy'])->name('admin.tags.delete');
+
+    // Scenario sets (docs/scenario-sets.md).
+    $router->get('/sets', [\App\Controllers\Admin\SetController::class, 'index'])->name('admin.sets.index');
+    $router->get('/sets/create', [\App\Controllers\Admin\SetController::class, 'create'])->name('admin.sets.create');
+    $router->post('/sets', [\App\Controllers\Admin\SetController::class, 'store'])->name('admin.sets.store');
+    $router->get('/sets/{id}/edit', [\App\Controllers\Admin\SetController::class, 'edit'])->name('admin.sets.edit');
+    $router->post('/sets/{id}/update', [\App\Controllers\Admin\SetController::class, 'update'])->name('admin.sets.update');
+    $router->post('/sets/{id}/delete', [\App\Controllers\Admin\SetController::class, 'destroy'])->name('admin.sets.delete');
 
     $router->get('/attributes', [AttributeController::class, 'index'])->name('admin.attributes');
     $router->post('/attributes', [AttributeController::class, 'store'])->name('admin.attributes.store');

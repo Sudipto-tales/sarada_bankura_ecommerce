@@ -16,6 +16,9 @@ PHP framework. Production runs on Hostinger with **MariaDB/MySQL**. SQLite is fo
 | [admin-search.md](admin-search.md) | Topbar global search: live suggestions, results page, shortcuts | built |
 | [whatsapp.md](whatsapp.md) | Meta Cloud API channel (dormant until `.env` is filled) | W1–W3 built |
 | [storefront.md](storefront.md) | Public shop, cart, checkout, customer accounts | S1–S5 built |
+| [scenario-sets.md](scenario-sets.md) | Tiles that form one picture across boxes: buy one part or the full set | planned |
+| [tile-boxes.md](tile-boxes.md) | Box tiles: pieces per box × sq ft per piece, calculator in boxes and pieces | planned |
+| [delivery.md](delivery.md) | Delivery boys: assigned orders, load list, delivered with code, money at the door | planned |
 | [mobile-app.md](mobile-app.md) | Android app (Capacitor), Play Store, offline, push, APK release workflow | phases 1–4 built; Play submission next |
 | [usage.md](usage.md) · [architecture.md](architecture.md) · [features.md](features.md) · [realtime.md](realtime.md) | The Vayu framework itself | reference |
 
@@ -47,6 +50,7 @@ Only the listed class may write these tables or columns. Controllers never updat
 | Data | Writer |
 | --- | --- |
 | `media`, `media_links` | `Media\MediaService` |
+| `product_sets`, `product_set_items` | `Catalog\SetService` |
 | `inventory_stock` + `inventory_movements` | `Inventory\InventoryService` |
 | `notifications` | `NotificationService` |
 | customers, addresses, customer tag links | `Customer\CustomerService` |
@@ -81,6 +85,7 @@ Only the listed class may write these tables or columns. Controllers never updat
 | 000018 | Android app releases (`app_releases`) |
 | 000019 | Android app push devices (`app_devices`) |
 | 000020 | Customer in-app notifications (`customer_notifications`) |
+| 000021 | Scenario sets (`product_sets`, `product_set_items`, `cart_items.set_id`, `order_items.set_id / set_name`) |
 
 (000015 was reserved for returns and never used.)
 
@@ -109,6 +114,12 @@ Seeders: `ProductCatalogSeeder`, `AttributeLibrarySeeder`, `CatalogExtrasSeeder`
   and public review photos, sitemap / robots / OG, cart-abandon cron. (Production already has the
   store switched on.)
 - **WhatsApp:** `return_update` hook, admin OTP + `staff_invite` hooks, W4 campaigns, W5 phone OTP.
+- **Scenario sets** (one picture sold as separate boxes, Option B): plan in
+  [scenario-sets.md](scenario-sets.md); design in `html/storefront/product.html`.
+- **Tile boxes** (pieces per box × sq ft per piece; calculator in boxes and pieces): plan in
+  [tile-boxes.md](tile-boxes.md); design in `html/storefront/calculator.html`.
+- **Delivery screen** (delivery boys see only their assigned orders): plan in
+  [delivery.md](delivery.md); design in `html/admin/delivery.html`.
 - **Dashboard order + money cards** and the **Online vs Offline store** card (`orders.channel`
   says where the sale happened; `payments.collected_via` says how the money came in — keep the two
   separate so nothing is counted twice).

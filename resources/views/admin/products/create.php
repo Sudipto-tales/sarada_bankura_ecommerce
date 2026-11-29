@@ -5,6 +5,8 @@ $attributes = $attributes ?? [];
 $productType = $productType ?? null;
 
 $isEdit = $isEdit ?? false;
+$swatch = $swatch ?? null;
+$setInfo = $setInfo ?? null;
 $product = $product ?? null;
 $pricing = $pricing ?? null;
 $attrValues = $attrValues ?? [];
@@ -145,6 +147,22 @@ include __DIR__ . '/../partials/header.php';
         <div><button type="button" class="btn" id="wizPick"><i data-lucide="library" style="width:15px"></i>Pick from library</button>
           <span class="hint" style="margin-left:8px">Reuse a photo already uploaded, e.g. the same slab on two products.</span></div>
         <noscript><div class="field"><label>Cover image</label><input name="cover" type="file" accept="image/png,image/jpeg,image/webp"></div></noscript>
+        <div class="subbox">
+          <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">
+            <?php if ($swatch): ?><div class="gal-item" style="width:88px"><div class="gal-img" style="aspect-ratio:1"><img src="<?= e((string) $swatch['thumb_url']) ?>" alt=""></div>
+              <div class="gal-foot"><span class="text-xs muted">Swatch</span><button type="button" class="iconbtn danger" title="Remove" data-del-media="<?= e(route('admin.products.media.delete', ['id' => $productId, 'mediaId' => $swatch['id']])) ?>" style="margin-left:auto"><i data-lucide="x"></i></button></div></div><?php endif; ?>
+            <div class="field" style="flex:1;min-width:220px"><label>Swatch (square picker image) <span class="muted" style="font-weight:600">(optional)</span></label>
+              <input name="swatch" type="file" accept="image/png,image/jpeg,image/webp">
+              <small class="muted text-xs">Square crop shown in a scenario set's part picker. Falls back to the cover.<?= $swatch ? ' A new file replaces the current one.' : '' ?></small></div>
+          </div>
+        </div>
+        <?php if ($setInfo): ?>
+        <div class="subbox" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+          <div><b class="text-sm"><i data-lucide="layout-panel-left" style="width:15px;vertical-align:-2px"></i> Scenario set</b>
+            <p class="text-xs muted mt-1">Part <?= (int) $setInfo['part_no'] ?> of <?= (int) $setInfo['part_count'] ?> · <?= e((string) $setInfo['set_name']) ?> — sets are edited on their own screen.</p></div>
+          <a class="btn ghost" style="padding:6px 10px" href="<?= route('admin.sets.edit', ['id' => $setInfo['set_id']]) ?>"><i data-lucide="external-link" style="width:14px"></i>Open set</a>
+        </div>
+        <?php endif; ?>
       </div>
     </div>
 
@@ -227,7 +245,7 @@ include __DIR__ . '/../partials/header.php';
     <!-- Step 4: Pricing -->
     <div class="wizstep hidden" data-step="3">
       <div class="sectionhead"><div class="sectionicon"><i data-lucide="badge-dollar-sign"></i></div><div><h2>Pricing &amp; variants</h2><p class="text-xs muted mt-1">Price, selling unit, box contents and sellable variants.</p></div></div>
-      <?php $curCurrency = (string) $cur('currency', (string) $prc('currency', 'INR')); $curUnit = (string) $cur('selling_unit', (string) $prc('unit', '')); $curPackQty = (string) $cur('pack_qty', (string) ($prc('pack_qty', '') ?? '')); $curPackUnit = (string) $cur('pack_unit', (string) ($prc('pack_unit', '') ?? '')); ?>
+      <?php $curCurrency = (string) $cur('currency', (string) $prc('currency', 'INR')); $curUnit = (string) $cur('selling_unit', (string) $prc('unit', '')); $curPackQty = (string) $cur('pack_qty', (string) ($prc('pack_qty', '') ?? '')); $curPackUnit = (string) $cur('pack_unit', (string) ($prc('pack_unit', '') ?? '')); $curPieces = (string) $cur('pieces_per_box', (string) ($prc('pieces_per_box', '') ?? '')); $curPieceArea = (string) $cur('piece_area', (string) ($prc('piece_area', '') ?? '')); ?>
       <div class="stack">
         <div class="grid3">
           <div class="field"><label>Selling price</label><input name="price" type="number" step="0.01" value="<?= e((string) $cur('price', (string) $prc('price', ''))) ?>" placeholder="0.00"></div>
@@ -247,6 +265,15 @@ include __DIR__ . '/../partials/header.php';
             <div class="field"><input name="pack_qty" type="number" step="0.001" min="0" value="<?= e($curPackQty) ?>" placeholder="10.76"></div>
             <div class="field"><select name="pack_unit"><?= $unitOptions($curPackUnit, 'unit') ?></select></div>
           </div>
+          <div class="packrow" id="pieceRow">
+            <span class="text-sm">or 1 <b class="packOf2"><?= e($curUnit ?: 'unit') ?></b> =</span>
+            <div class="field"><input name="pieces_per_box" id="piecesPerBox" type="number" step="1" min="1" max="999" value="<?= e($curPieces) ?>" placeholder="4"></div>
+            <span class="text-sm">pieces ×</span>
+            <div class="field"><input name="piece_area" id="pieceArea" type="number" step="0.0001" min="0" value="<?= e($curPieceArea !== '' ? rtrim(rtrim($curPieceArea, '0'), '.') : '') ?>" placeholder="3.875"></div>
+            <span class="text-sm">sq ft each = <b id="pieceTotal">—</b></span>
+            <button type="button" class="btn ghost" id="fillFromSize" style="display:none"></button>
+          </div>
+          <div class="hint">For tiles, enter what is printed on the box: pieces per box and sq ft per piece. The sq ft per box is then worked out and saved for you.</div>
           <div class="hint">Need another unit (e.g. cm, box, set)? Add it on the <a href="<?= route('admin.units') ?>" target="_blank" style="font-weight:800">Units</a> page.</div>
         </div>
         <div class="subbox" style="display:grid;gap:10px">
@@ -309,7 +336,7 @@ include __DIR__ . '/../partials/header.php';
             </div>
             <div class="tablewrap" style="margin-top:10px">
               <table class="data vtable">
-                <thead><tr><th>Default</th><th>Combination</th><th>SKU *</th><th>Price</th><th>Compare-at</th><th>Unit</th><th>Status</th><th></th></tr></thead>
+                <thead><tr><th>Default</th><th>Combination</th><th>SKU *</th><th>Price</th><th>Compare-at</th><th>Unit</th><th>Box pcs</th><th>Sq ft / pc</th><th>Status</th><th></th></tr></thead>
                 <tbody id="variantRows"></tbody>
               </table>
             </div>
@@ -445,12 +472,14 @@ $scripts .= <<<'JS'
       <td><input name="variants[${esc(k)}][price]" type="number" step="0.01" value="${esc(r.price)}" placeholder="—" style="width:100px"></td>
       <td><input name="variants[${esc(k)}][compare_at_price]" type="number" step="0.01" value="${esc(r.compare_at_price)}" placeholder="—" style="width:100px"></td>
       <td><select name="variants[${esc(k)}][unit]">${unitSel(r.unit||'')}</select></td>
+      <td><input name="variants[${esc(k)}][pieces_per_box]" type="number" step="1" min="1" max="999" value="${esc(r.pieces_per_box)}" placeholder="—" style="width:70px"></td>
+      <td><input name="variants[${esc(k)}][piece_area]" type="number" step="0.0001" min="0" value="${esc(r.piece_area)}" placeholder="—" style="width:90px"></td>
       <td><select name="variants[${esc(k)}][status]">${['active','inactive','archived'].map(s=>`<option value="${s}" ${s===(r.status||'active')?'selected':''}>${s[0].toUpperCase()+s.slice(1)}</option>`).join('')}</select></td>
       <td><button type="button" class="iconbtn danger" title="Remove">×</button></td>`;
     tr.querySelector('button').onclick=()=>{tr.remove();empty()};
     tbody.appendChild(tr);
   }
-  function empty(){if(!tbody.children.length)tbody.innerHTML='<tr class="emptyrow"><td colspan="8" class="muted" style="text-align:center;padding:22px">No variants yet.</td></tr>';else tbody.querySelector('.emptyrow')?.remove()}
+  function empty(){if(!tbody.children.length)tbody.innerHTML='<tr class="emptyrow"><td colspan="10" class="muted" style="text-align:center;padding:22px">No variants yet.</td></tr>';else tbody.querySelector('.emptyrow')?.remove()}
   // Initial rows (saved variants, or posted rows after a validation error).
   D.rows.forEach((r,i)=>{seq=Math.max(seq,i+1);addRow(r,D.default!==''?String(r.key)===D.default:+r.is_default===1)});
   // Pre-tick the values already used.
@@ -484,7 +513,18 @@ $scripts .= <<<'JS'
     const stu=$('#stockUnit'),su2=$('#sellingUnit');
     if(e.target.checked&&stu&&!stu.value&&su2&&su2.value)stu.value=su2.value;
   });
-  const su=$('#sellingUnit');su&&su.addEventListener('change',()=>$('#packOf').textContent=su.value||'unit');
+  const su=$('#sellingUnit');su&&su.addEventListener('change',()=>{$('#packOf').textContent=su.value||'unit';document.querySelectorAll('.packOf2').forEach(b=>b.textContent=su.value||'unit')});
+  // Box contents: pieces × sq ft per piece = sq ft per box (server recomputes the same way).
+  const pc=$('#piecesPerBox'),pa=$('#pieceArea'),pt=$('#pieceTotal'),fb=$('#fillFromSize'),pq=document.querySelector('[name=pack_qty]'),pu=document.querySelector('[name=pack_unit]');
+  const sizeArea=t=>{const m=String(t).match(/(\d+(?:\.\d+)?)\s*(?:mm)?\s*[x×*]\s*(\d+(?:\.\d+)?)\s*(mm|cm)?/i);if(!m)return null;let w=+m[1],h=+m[2];if((m[3]||'').toLowerCase()==='cm'){w*=10;h*=10}return w>0&&h>0?Math.round(w*h/92903.04*1e4)/1e4:null};
+  const sizeText=()=>{for(const el of document.querySelectorAll('[name^="attr["]')){if((el.type==='radio'||el.type==='checkbox')&&!el.checked)continue;if(sizeArea(el.value))return el.value}return null};
+  function box(){
+    if(!pc)return;
+    const n=parseInt(pc.value,10),a=parseFloat(pa.value);
+    if(n>0&&a>0){const t=Math.round(n*a*1000)/1000;pt.textContent=t.toFixed(2)+' sq ft';pq.value=t;if(pu){const o=[...pu.options].find(o=>o.value==='sq ft');if(o)pu.value='sq ft'}}else pt.textContent='—';
+    const st=sizeText();fb.style.display=st?'':'none';if(st)fb.textContent='Fill from size: '+st;
+  }
+  if(pc){pc.oninput=pa.oninput=box;fb.onclick=()=>{const st=sizeText();if(st){pa.value=sizeArea(st);box()}};document.addEventListener('change',e=>{if(e.target.name&&e.target.name.startsWith('attr['))box()});box()}
 })();
 </script>
 JS;

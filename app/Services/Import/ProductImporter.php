@@ -2,11 +2,14 @@
 
 namespace App\Services\Import;
 
+use App\Services\Catalog\BoxContents;
 use App\Controllers\Admin\CatalogController;
 use App\Services\Inventory\InventoryException;
 use App\Services\Inventory\InventoryService as Inv;
 use App\Services\Media\MediaException;
 use App\Services\Media\MediaService as Media;
+use App\Services\Catalog\SetException;
+use App\Services\Catalog\SetService;
 use Vayu\Database\DB;
 
 /**
@@ -71,6 +74,8 @@ final class ProductImporter
             $c('unit', 'Pricing', 'Selling unit — must match a unit symbol (see Lookups).', 'sq ft'),
             $c('pack_qty', 'Pricing', 'Box contents quantity.', '10.76'),
             $c('pack_unit', 'Pricing', 'Unit of the box contents.', 'sq ft'),
+            $c('pieces_per_box', 'Pricing', 'Tiles in one box (whole number). With piece_area, sq ft per box is worked out.', '4'),
+            $c('piece_area', 'Pricing', 'Sq ft of one tile. Blank = worked out from attr:slab_size (e.g. 600 × 600 mm).', '3.875'),
             $c('is_enquiry_only', 'Flags', 'yes / no. Blank = no.', 'no'),
             $c('show_price', 'Flags', 'yes / no. Blank = yes.', 'yes'),
             $c('is_featured', 'Flags', 'yes / no. Blank = no.', 'yes'),
@@ -81,6 +86,8 @@ final class ProductImporter
             $c('external_product_id', 'Other', 'ID from another system (ERP / Tally).', ''),
             $c('meta_title', 'SEO', 'Search result title.', ''),
             $c('meta_description', 'SEO', 'Search result description, up to 500 characters.', ''),
+            $c('set_slug', 'Scenario set', 'Optional. Rows with the same set_slug are linked into one scenario set, in sheet order (a new set starts as draft).', ''),
+            $c('set_part', 'Scenario set', 'Optional. Part label shown in the set picker, e.g. "Fishes". Blank = "Part 2".', ''),
         ];
         foreach (self::attributeDefs() as $a) {
             $multi = $a['type'] === 'multiselect';
@@ -426,6 +433,34 @@ final class ProductImporter
             }
         }
 
+        foreach (['pieces_per_box', 'piece_area'] as $k) {
+            if (($v = $cell($k)) === null) {
+                continue;
+            }
+            if ($v === self::CLEAR) {
+                $pricing[$k] = null;
+                continue;
+            }
+            $n = self::number($v);
+            if ($n === null) {
+                $errors[] = ucfirst(str_replace('_', ' ', $k)) . ' "' . $v . '" is not a valid number.';
+            } else {
+                $pricing[$k] = $n;
+            }
+        }
+        if (($pricing['pieces_per_box'] ?? null) !== null && !array_key_exists('piece_area', $pricing)) {
+            $fromSize = BoxContents::pieceAreaFromSize($cell('attr:slab_size'));
+            if ($fromSize !== null) {
+                $pricing['piece_area'] = $fromSize;
+            }
+        }
+        if (array_key_exists('pieces_per_box', $pricing) || array_key_exists('piece_area', $pricing)) {
+            [, $boxError] = BoxContents::normalise(['pieces_per_box' => $pricing['pieces_per_box'] ?? null, 'piece_area' => $pricing['piece_area'] ?? null]);
+            if ($boxError !== null) {
+                $errors[] = $boxError;
+            }
+        }
+
         $stock = $this->analyseStock($cell, $pid, $pricing, $errors, $warnings);
 
         // Categories.
@@ -545,7 +580,9 @@ final class ProductImporter
             'errors' => $errors,
             'warnings' => $warnings,
             'creates' => $rowCreates,
-            'data' => ['product' => $p, 'pricing' => $pricing, 'categories' => $cats, 'tags' => $tags, 'attrs' => $attrs, 'media' => $media, 'stock' => $stock],
+            'data' => ['product' => $p, 'pricing' => $pricing, 'categories' => $cats, 'tags' => $tags, 'attrs' => $attrs, 'media' => $media, 'stock' => $stock,
+                'set' => ($setSlug = \App\Controllers\Admin\CatalogController::slugify((string) $cell('set_slug'))) !== ''
+                    ? ['slug' => $setSlug, 'part' => mb_substr((string) $cell('set_part'), 0, 80)] : null],
             'variants' => [],
         ];
     }
@@ -751,12 +788,13 @@ final class ProductImporter
                 $zip = null;
             }
         }
-        $result = ['created' => 0, 'updated' => 0, 'variants' => 0, 'skipped' => 0, 'media' => 0, 'stock_started' => 0, 'stock_changed' => 0, 'auto' => [], 'warnings' => [], 'products' => []];
+        $result = ['sets' => [], 'created' => 0, 'updated' => 0, 'variants' => 0, 'skipped' => 0, 'media' => 0, 'stock_started' => 0, 'stock_changed' => 0, 'auto' => [], 'warnings' => [], 'products' => []];
         $newFiles = [];
         $cache = [];
 
         try {
-            DB::transaction(function () use ($plan, $zip, &$result, &$newFiles, &$cache): void {
+            $sets = [];
+            DB::transaction(function () use ($plan, $zip, &$result, &$newFiles, &$cache, &$sets): void {
                 foreach ($plan['rows'] as $row) {
                     if (in_array($row['action'], ['error', 'skip'], true)) {
                         $result['skipped']++;
@@ -779,7 +817,11 @@ final class ProductImporter
                     if ($pid && $row['variants']) {
                         $this->writeVariants($pid, $row['variants'], $cache, $result);
                     }
+                    if ($pid && !empty($row['data']['set'])) {
+                        $sets[$row['data']['set']['slug']][] = ['product_id' => $pid, 'part_label' => $row['data']['set']['part'], 'sku' => $row['sku']];
+                    }
                 }
+                $this->writeSets($sets, $result);
             });
             // Files whose last link went away during the import are removed only now, after commit.
             Media::flushPending();
@@ -797,6 +839,38 @@ final class ProductImporter
         }
 
         return $result;
+    }
+
+    /**
+     * Link rows sharing a set_slug into scenario sets (docs/scenario-sets.md) through SetService.
+     * An existing set keeps its parts; imported parts are added at the end (or relabelled). A new set
+     * is created as draft, named from the slug. A set rule failure is a warning, never an import error.
+     *
+     * @param array<string,list<array{product_id:int,part_label:string,sku:string}>> $sets
+     */
+    private function writeSets(array $sets, array &$result): void
+    {
+        foreach ($sets as $slug => $rows) {
+            $set = DB::selectOne('SELECT * FROM product_sets WHERE slug = ?', [$slug]);
+            $parts = [];
+            if ($set) {
+                foreach (DB::select('SELECT product_id, part_label, position FROM product_set_items WHERE set_id = ? ORDER BY sort, id', [(int) $set['id']]) as $it) {
+                    $parts[(int) $it['product_id']] = $it;
+                }
+            }
+            foreach ($rows as $r) {
+                $old = $parts[$r['product_id']] ?? [];
+                $parts[$r['product_id']] = ['product_id' => $r['product_id'], 'part_label' => $r['part_label'] !== '' ? $r['part_label'] : ($old['part_label'] ?? null), 'position' => $old['position'] ?? null];
+            }
+            $data = $set ? array_intersect_key($set, array_flip(['name', 'slug', 'status', 'description', 'set_price', 'meta_title', 'meta_description']))
+                : ['name' => ucwords(str_replace('-', ' ', $slug)), 'slug' => $slug, 'status' => 'draft'];
+            try {
+                SetService::save($set ? (int) $set['id'] : null, $data, array_values($parts));
+                $result['sets'][] = ['slug' => $slug, 'parts' => count($parts), 'action' => $set ? 'updated' : 'created'];
+            } catch (SetException $e) {
+                $result['warnings'][] = 'Scenario set "' . $slug . '" (' . implode(', ', array_column($rows, 'sku')) . '): ' . $e->getMessage();
+            }
+        }
     }
 
     /**
@@ -860,16 +934,15 @@ final class ProductImporter
         // Pricing: merge provided columns into the existing row.
         if ($d['pricing'] || !DB::table('product_pricing')->where('product_id', $pid)->exists()) {
             $existing = DB::table('product_pricing')->where('product_id', $pid)->first();
-            $base = ['price' => null, 'compare_at_price' => null, 'cost_price' => null, 'currency' => 'INR', 'unit' => null, 'pack_qty' => null, 'pack_unit' => null];
+            $base = ['price' => null, 'compare_at_price' => null, 'cost_price' => null, 'currency' => 'INR', 'unit' => null, 'pack_qty' => null, 'pack_unit' => null, 'pieces_per_box' => null, 'piece_area' => null];
             if ($existing) {
                 foreach ($base as $k => $_) {
                     $base[$k] = is_array($existing) ? $existing[$k] : $existing->getAttribute($k);
                 }
             }
             $merged = array_merge($base, $d['pricing']);
-            if ($merged['pack_qty'] === null) {
-                $merged['pack_unit'] = null;
-            }
+            [$box] = BoxContents::normalise($merged);
+            $merged = array_merge($merged, $box);
             DB::table('product_pricing')->where('product_id', $pid)->delete();
             DB::table('product_pricing')->insert($merged + ['product_id' => $pid]);
         }

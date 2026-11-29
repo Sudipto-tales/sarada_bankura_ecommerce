@@ -28,12 +28,12 @@ final class Purchasable
         $no = static fn(string $reason, array $base = []): array => $base + [
             'ok' => false, 'reason' => $reason, 'product_id' => $productId, 'variant_id' => $variantId, 'name' => '', 'slug' => '',
             'variant_title' => null, 'sku' => '', 'price' => 0.0, 'compare' => null, 'unit' => '', 'pack_qty' => null, 'pack_unit' => null,
-            'min_qty' => null, 'step' => 1.0, 'stock' => null,
+            'pieces_per_box' => null, 'piece_area' => null, 'min_qty' => null, 'step' => 1.0, 'stock' => null,
         ];
 
         $p = $productId > 0 ? DB::selectOne(
             'SELECT p.id, p.slug, p.name, p.sku, p.status, p.is_enquiry_only, p.show_price,
-                    pr.price, pr.compare_at_price, pr.unit, pr.pack_qty, pr.pack_unit, pr.min_order_qty, pr.order_step, st.status AS stock
+                    pr.price, pr.compare_at_price, pr.unit, pr.pack_qty, pr.pack_unit, pr.pieces_per_box, pr.piece_area, pr.min_order_qty, pr.order_step, st.status AS stock
              FROM products p LEFT JOIN product_pricing pr ON pr.product_id = p.id LEFT JOIN inventory_stock st ON st.product_id = p.id
              WHERE p.id = ?',
             [$productId]
@@ -51,7 +51,7 @@ final class Purchasable
 
         $v = null;
         if ($variantId > 0) {
-            $v = DB::selectOne("SELECT id, title, sku, price, compare_at_price, unit, pack_qty, pack_unit, min_order_qty, status
+            $v = DB::selectOne("SELECT id, title, sku, price, compare_at_price, unit, pack_qty, pack_unit, pieces_per_box, piece_area, min_order_qty, status
                                 FROM product_variants WHERE id = ? AND product_id = ?", [$variantId, $productId]);
             if ($v === null || $v['status'] !== 'active') {
                 return $no('This option is no longer offered — pick another.', $base);
@@ -83,6 +83,7 @@ final class Purchasable
             'unit' => (string) ((($v['unit'] ?? '') ?: $p['unit']) ?: 'unit'),
             'pack_qty' => $num($v['pack_qty'] ?? null) ?? $num($p['pack_qty']),
             'pack_unit' => (($v['pack_unit'] ?? '') ?: $p['pack_unit']) ?: null,
+        ] + \App\Services\Catalog\BoxContents::pick($v, $p) + [
             'min_qty' => $num($v['min_order_qty'] ?? null) ?? $num($p['min_order_qty']),
             'step' => $step,
             'stock' => $base['stock'],
