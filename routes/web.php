@@ -55,6 +55,7 @@ $router->group(['middleware' => [\App\Middleware\StoreOpen::class, \App\Middlewa
     // S3 bag, calculator, saved (guest shortlist in localStorage; the server only renders its cards).
     $router->get('/cart', [\App\Controllers\Store\CartController::class, 'show'])->name('store.cart');
     $router->post('/cart/add', [\App\Controllers\Store\CartController::class, 'add'])->name('store.cart.add');
+    $router->post('/cart/add-set', [\App\Controllers\Store\CartController::class, 'addSet'])->name('store.cart.add-set');
     $router->post('/cart/update', [\App\Controllers\Store\CartController::class, 'update'])->name('store.cart.update');
     $router->post('/cart/remove', [\App\Controllers\Store\CartController::class, 'remove'])->name('store.cart.remove');
     $router->get('/calculator', [\App\Controllers\Store\CartController::class, 'calculator'])->name('store.calculator');

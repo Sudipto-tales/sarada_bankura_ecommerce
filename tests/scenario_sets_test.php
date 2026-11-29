@@ -120,6 +120,38 @@ return function (Assert $assert): void {
     Sets::save($sid, ['name' => 'Sea Scenario', 'status' => 'draft'], $three);
     $assert->that('pdp: draft set is hidden', \App\Services\Store\ProductPage::load('sea-scenario-part-2')['set'] === null);
 
+    // Bag: Cart::addSet + set groups (PR 4).
+    Sets::save($sid, ['name' => 'Sea Scenario', 'status' => 'active', 'set_price' => '3999'], $three);
+    Inv::adjustTo($p2, 10, 'count');
+    $_COOKIE = [];
+    \App\Services\Store\Cart::reset();
+    $Cart = \App\Services\Store\Cart::class;
+    $G = static fn(): array => \App\Services\Store\ScenarioSet::groups($Cart::lines())[$sid] ?? [];
+    $r = $Cart::addSet($sid, 2);
+    $lines = $Cart::lines();
+    $assert->that('addSet: one line per part, tagged with the set', $r['ok'] && count($lines) === 3 && array_unique(array_column($lines, 'set_id')) === [$sid]
+        && array_sum(array_column($lines, 'qty')) === 6.0);
+    $assert->that('groups: 2 of each → 2 complete sets, ₹702 off', $G()['complete'] === 2 && $G()['discount'] === 702.0 && $G()['have'] === 3);
+    $l3 = array_values(array_filter($lines, fn($l) => $l['product_id'] === $p3))[0];
+    $Cart::update($l3['line_id'], 1);
+    $assert->that('groups: 2 + 2 + 1 → one set, ₹351 off', $G()['complete'] === 1 && $G()['discount'] === 351.0);
+    $Cart::remove($l3['line_id']);
+    $assert->that('groups: a part removed → no discount, says what is missing', $G()['complete'] === 0 && $G()['discount'] === 0.0 && $G()['missing'] === ['Sea shore']);
+    $r = $Cart::add($p3, 0, 2);
+    $assert->that('add one by one counts the same; line tagged with its set', $r['ok'] && $G()['complete'] === 2 && $G()['discount'] === 702.0
+        && array_values(array_filter($Cart::lines(), fn($l) => $l['product_id'] === $p3))[0]['set_id'] === $sid);
+    Inv::adjustTo($p2, 0, 'count');
+    $before = array_sum(array_column($Cart::lines(), 'qty'));
+    $r = $Cart::addSet($sid, 1);
+    $assert->that('addSet: a part out of stock → nothing added', !$r['ok'] && str_contains($r['error'], 'out of stock') && array_sum(array_column($Cart::lines(), 'qty')) === $before);
+    $assert->that('addSet: whole sets only, active sets only', !$Cart::addSet($sid, 1.5)['ok'] && !$Cart::addSet(999, 1)['ok']);
+    Inv::adjustTo($p2, 10, 'count');
+    $html = (string) (new \App\Controllers\Store\CartController())->show()->getContent();
+    $assert->that('bag html: set header with the discount', str_contains($html, 'data-set-group="' . $sid . '"') && str_contains($html, '2 full sets') && str_contains($html, '−₹702'));
+    $html = $page('sea-scenario-part-2', ['set' => '1']);
+    $assert->that('pdp: full set form posts to add-set', str_contains($html, (string) route('store.cart.add-set')) && str_contains($html, 'name="set_id" value="' . $sid . '"')
+        && str_contains($html, 'Add full set to bag'));
+
     Sets::delete($sid);
     $assert->that('delete: set and items gone, products stay', Sets::find($sid) === null && Sets::forProduct($p1) === null
         && DB::table('products')->where('id', $p1)->exists());
