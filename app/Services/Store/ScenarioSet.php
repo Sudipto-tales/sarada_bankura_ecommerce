@@ -138,6 +138,39 @@ final class ScenarioSet
         return $out;
     }
 
+    /**
+     * Split each complete set's discount over its part lines, in proportion to the part prices, so every
+     * box carries its share of the set price (returns then refund that share — ReturnService::valueCents).
+     * Per part: complete × price × (parts' total − set price) / parts' total; rounding goes to the last part.
+     *
+     * @param list<array<string,mixed>> $lines Cart::lines()
+     * @return array<int,float> line_id => discount
+     */
+    public static function lineDiscounts(array $lines): array
+    {
+        $out = [];
+        foreach (self::groups($lines) as $g) {
+            if ($g['discount'] <= 0 || $g['sum'] <= 0) {
+                continue;
+            }
+            $first = [];
+            foreach ($lines as $l) {
+                if ($l['line_ok'] && in_array((int) $l['line_id'], $g['line_ids'], true)) {
+                    $first[(int) $l['product_id']] ??= $l;
+                }
+            }
+            $left = $g['discount'];
+            $i = 0;
+            foreach ($first as $l) {
+                $d = ++$i === count($first) ? round($left, 2) : round($g['complete'] * (float) $l['price'] * ($g['sum'] - (float) $g['set_price']) / $g['sum'], 2);
+                $out[(int) $l['line_id']] = min($d, (float) $l['line_total']);
+                $left = round($left - $d, 2);
+            }
+        }
+
+        return $out;
+    }
+
     /** @param list<int> $ids @param list<string> $roles @return array<int,array<string,list<array{src:string,full:string,alt:string,role:string}>>> */
     private static function images(string $type, array $ids, array $roles): array
     {

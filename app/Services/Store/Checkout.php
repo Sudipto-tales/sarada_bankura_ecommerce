@@ -167,7 +167,8 @@ final class Checkout
         $rank = array_flip(array_keys($groups));
         usort($ok, fn ($a, $b) => [isset($setOf[$a['line_id']]) ? $rank[$setOf[$a['line_id']]['set_id']] : PHP_INT_MAX, $a['line_id']]
             <=> [isset($setOf[$b['line_id']]) ? $rank[$setOf[$b['line_id']]['set_id']] : PHP_INT_MAX, $b['line_id']]); // a set's boxes sit together on the order
-        $setDiscount = round(array_sum(array_column($groups, 'discount')), 2);
+        $lineDisc = ScenarioSet::lineDiscounts($lines);
+        $setDiscount = round(array_sum($lineDisc), 2);
         $setNote = implode('; ', array_map(fn ($g) => 'Scenario set ' . $g['name'] . ' × ' . $g['complete'] . ' = −₹' . number_format($g['discount'], 2),
             array_filter($groups, fn ($g) => $g['discount'] > 0)));
         $input = [
@@ -180,14 +181,14 @@ final class Checkout
                 'variant_id' => (int) $l['variant_id'],
                 'quantity' => (float) $l['qty'],
                 'unit_price' => number_format((float) $l['price'], 2, '.', ''), // server price, frozen for the 6 minutes
-            ] + (isset($setOf[$l['line_id']]) ? ['set_id' => $setOf[$l['line_id']]['set_id'], 'set_name' => $setOf[$l['line_id']]['name']] : []), $ok),
+            ] + (isset($setOf[$l['line_id']]) ? ['set_id' => $setOf[$l['line_id']]['set_id'], 'set_name' => $setOf[$l['line_id']]['name']] : [])
+              + (($lineDisc[$l['line_id']] ?? 0) > 0 ? ['discount' => number_format($lineDisc[$l['line_id']], 2, '.', '')] : []), $ok),
             'gst_enabled' => $rate > 0 ? 1 : 0,
             'gst_rate' => $rate > 0 ? $rate : null,
             'buyer_note' => $note !== '' ? $note : null,
             'channel_detail' => 'website',
         ];
-        if ($setDiscount > 0) { // the only discount a shop order can carry: complete scenario sets, worked out here
-            $input['discount_amount'] = number_format($setDiscount, 2, '.', '');
+        if ($setDiscount > 0) { // the only discount a shop order carries: complete scenario sets, as line discounts on the parts
             $input['internal_note'] = $setNote;
         }
         if ($savedAddress !== null) {

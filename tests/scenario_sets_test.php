@@ -158,14 +158,17 @@ return function (Assert $assert): void {
     $form = ['name' => 'Ritika Sen', 'phone' => '98300 12345', 'pincode' => '722101', 'state' => 'west bengal', 'city' => 'Bankura',
         'line1' => '12 Machantala Road', 'billing_same' => '1', 'terms' => '1', 'discount_amount' => 5000];
     $in = \App\Services\Store\Checkout::buildOrderInput($form, $Cart::lines());
-    $assert->that('checkout: discount from the sets only, never the form', $in['discount_amount'] === '702.00' && str_contains($in['internal_note'], 'Sea Scenario × 2'));
+    $assert->that('checkout: discount from the sets only, never the form', !isset($in['discount_amount']) && str_contains($in['internal_note'], 'Sea Scenario × 2')
+        && array_sum(array_map('floatval', array_column($in['items'], 'discount'))) === 702.0);
+    $assert->that('checkout: each part carries its share (₹117 a box at ₹1,450 of ₹4,350)', array_column($in['items'], 'discount') === ['234.00', '234.00', '234.00']);
     $assert->that('checkout: every part line carries the set', count($in['items']) === 3 && array_unique(array_column($in['items'], 'set_id')) === [$sid]
         && $in['items'][0]['set_name'] === 'Sea Scenario');
     $stock0 = (float) Inv::stockFor($p1)['quantity'];
     $oid = \App\Services\Order\OrderService::create($in);
     $o = DB::selectOne('SELECT * FROM orders WHERE id = ?', [$oid]);
     $its = DB::select('SELECT * FROM order_items WHERE order_id = ? ORDER BY sort', [$oid]);
-    $assert->that('order: discount stored, set on each line', (float) $o['discount_amount'] === 702.0 && (float) $o['subtotal'] === 8700.0
+    $assert->that('order: set discount on the part lines, set on each line', (float) $o['subtotal'] === 7998.0 && (float) $o['discount_amount'] === 0.0
+        && array_sum(array_map('floatval', array_column($its, 'discount_amount'))) === 702.0
         && array_unique(array_map('intval', array_column($its, 'set_id'))) === [$sid] && $its[2]['set_name'] === 'Sea Scenario');
     foreach (['accepted', 'processing', 'packed', 'dispatched'] as $st) {
         \App\Services\Order\OrderService::transition($oid, $st);
@@ -174,10 +177,30 @@ return function (Assert $assert): void {
     $doc = \App\Services\Order\DocumentService::invoiceFor($oid);
     $inv = (string) view('documents.invoice', \App\Services\Order\DocumentService::viewData(DB::selectOne('SELECT * FROM orders WHERE id = ?', [$oid]), $doc) + ['public' => false, 'qrUrl' => 'x'])->getContent();
     $assert->that('invoice: set name above its lines', str_contains($inv, 'Scenario set · Sea Scenario'));
+    // Returns (PR 6): one box from the set refunds its share of the set price, ₹1,450 − ₹117 = ₹1,333 (+ GST if any).
+    $o = DB::selectOne('SELECT * FROM orders WHERE id = ?', [$oid]);
+    $gstFactor = (float) $o['grand_total'] / (float) $o['subtotal'];
+    $assert->that('return: one set box refunds its share of the set price', \App\Services\Order\ReturnService::valueCents($its[1], $o, 1) === (int) round(133300 * $gstFactor));
     $l1 = array_values(array_filter($Cart::lines(), fn($l) => $l['product_id'] === $p1))[0];
     $Cart::remove($l1['line_id']);
     $assert->that('totals: part removed → no discount', $Cart::totals($Cart::lines())['set_discount'] === 0.0
         && !isset(\App\Services\Store\Checkout::buildOrderInput($form, $Cart::lines())['discount_amount']));
+
+    // Import columns set_slug / set_part (PR 6).
+    $imp = new \App\Services\Import\ProductImporter();
+    $row = static fn(string $sku, string $slug, string $part, int $line): array => ['__line' => $line, 'sku' => $sku, 'name' => 'Lake ' . $sku,
+        'status' => 'active', 'price' => '900', 'unit' => 'box', 'set_slug' => $slug, 'set_part' => $part];
+    $plan = $imp->analyse([$row('LK-1', 'Lake Scene', 'Shore', 2), $row('LK-2', 'lake-scene', 'Water', 3), $row('LK-SOLO', 'solo-set', '', 4)], [], null, 'upsert');
+    $res = $imp->commit($plan, null);
+    $lake = DB::selectOne("SELECT * FROM product_sets WHERE slug = 'lake-scene'");
+    $lp = $lake ? Sets::parts((int) $lake['id']) : [];
+    $assert->that('import: rows sharing set_slug → one draft set, in sheet order', $lake && $lake['status'] === 'draft' && $lake['name'] === 'Lake Scene'
+        && array_column($lp, 'sku') === ['LK-1', 'LK-2'] && $lp[1]['part_label'] === 'Water');
+    $assert->that('import: a one-part set is a warning, not an error', $res['created'] === 3 && str_contains(implode(' ', $res['warnings']), 'solo-set')
+        && !DB::table('product_sets')->where('slug', 'solo-set')->exists());
+    $res = (new \App\Services\Import\ProductImporter())->commit((new \App\Services\Import\ProductImporter())->analyse([$row('LK-3', 'lake-scene', 'Sky', 2), $row('LK-1', 'lake-scene', '', 3)], [], null, 'upsert'), null);
+    $assert->that('import: re-upload adds parts to the existing set and keeps labels', array_column(Sets::parts((int) $lake['id']), 'part_label') === ['Shore', 'Water', 'Sky']
+        && $res['sets'][0]['action'] === 'updated');
 
     Sets::delete($sid);
     $assert->that('delete: set and items gone, products stay', Sets::find($sid) === null && Sets::forProduct($p1) === null

@@ -40,6 +40,7 @@ include __DIR__ . '/../partials/header.php';
     <div class="sumbox y"><b><?= (int) $result['updated'] ?></b><span>products updated</span></div>
     <div class="sumbox b"><b><?= (int) $result['variants'] ?></b><span>variants saved</span></div>
     <div class="sumbox"><b><?= (int) $result['media'] ?></b><span>images / videos saved</span></div>
+    <?php if (!empty($result['sets'])): ?><div class="sumbox g"><b><?= count($result['sets']) ?></b><span>scenario set<?= count($result['sets']) === 1 ? '' : 's' ?> linked</span></div><?php endif; ?>
     <?php if (!empty($result['stock_started']) || !empty($result['stock_changed'])): ?><div class="sumbox g"><b><?= (int) ($result['stock_started'] ?? 0) + (int) ($result['stock_changed'] ?? 0) ?></b><span>stock levels set</span></div><?php endif; ?>
     <div class="sumbox r"><b><?= (int) $result['skipped'] ?></b><span>rows skipped</span></div>
   </div>
@@ -48,7 +49,7 @@ include __DIR__ . '/../partials/header.php';
     <div class="autolist"><?php foreach ($result['auto'] as $kind => $list): foreach ($list as $label): ?><span class="chip"><span class="muted"><?= e($kind) ?>:</span> <?= e($label) ?></span><?php endforeach; endforeach; ?></div></div>
   <?php endif; ?>
   <?php if (!empty($result['warnings'])): ?>
-  <div class="notice" style="margin-top:14px;background:#fff8e4;border-color:#f0d78a;color:#86600f"><b>Media warnings (<?= count($result['warnings']) ?>)</b><ul class="msgs w"><?php foreach (array_slice($result['warnings'], 0, 30) as $w): ?><li><?= e($w) ?></li><?php endforeach; ?></ul></div>
+  <div class="notice" style="margin-top:14px;background:#fff8e4;border-color:#f0d78a;color:#86600f"><b>Warnings (<?= count($result['warnings']) ?>)</b><ul class="msgs w"><?php foreach (array_slice($result['warnings'], 0, 30) as $w): ?><li><?= e($w) ?></li><?php endforeach; ?></ul></div>
   <?php endif; ?>
   <div class="footeractions" style="margin-top:18px">
     <a class="btn" href="<?= route('admin.products.import.report', ['token' => $token]) ?>"><i data-lucide="download" style="width:15px"></i>Row report (CSV)</a>
