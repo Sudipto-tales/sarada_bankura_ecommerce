@@ -15,7 +15,7 @@ class ProductController
     {
         View::loadHelpers();
         $v = $request->query('v');
-        $d = ProductPage::load($slug, is_string($v) ? mb_substr($v, 0, 64) : null);
+        $d = ProductPage::load($slug, is_string($v) ? mb_substr($v, 0, 64) : null, $request->query('set') === '1');
         if ($d === null) {
             abort(404);
         }
@@ -31,7 +31,7 @@ class ProductController
                 'thanks' => session()->get('enquiry_thanks'),
             ],
         ], [
-            'title' => $p['meta_title'] !== '' ? $p['meta_title'] : $p['name'],
+            'title' => $d['set'] && $d['set']['mode'] ? $d['set']['name'] . ' — Full set' : ($p['meta_title'] !== '' ? $p['meta_title'] : $p['name']),
             'description' => $p['meta_description'] !== '' ? $p['meta_description'] : ($p['short'] !== '' ? $p['short'] : null),
             'active' => 'shop',
             'tabbar' => false,
