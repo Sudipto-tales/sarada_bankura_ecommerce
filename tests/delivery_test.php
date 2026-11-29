@@ -253,4 +253,75 @@ return function (Assert $assert): void {
     $html = $router->dispatch(new Request('GET', '/admin/orders/' . $o2, [], [], [], ['REMOTE_ADDR' => '10.0.9.1'], [], null))->getContent();
     $assert->that('office: order page lists the failed tries', str_contains($html, 'Couldn’t deliver') && str_contains($html, 'Customer not at home') && str_contains($html, 'Back after 6 pm'));
     $fresh();
+
+    // ================= PR 3: money at the door =================
+    $o6 = $mkOrder('9830066666');
+    $otp6 = $dispatch($o6, ['delivery_mode' => 'own', 'delivery_lead' => $raju]);
+    $order6 = DB::selectOne('SELECT * FROM orders WHERE id = ?', [$o6]);
+    $due6 = (float) $order6['due_amount'];
+    $assert->that('money: order has money due', $due6 > 0);
+    $assert->equals('money: not collected → nothing', null, \App\Services\Delivery\DoorPayments::check($order6, ['collect' => 'none']));
+    $chk = static function (array $in) use ($order6): string {
+        try { \App\Services\Delivery\DoorPayments::check($order6, $in); return ''; } catch (OrderException $e) { return $e->getMessage(); }
+    };
+    $assert->that('money: more than due refused', str_contains($chk(['collect' => 'cash', 'amount' => (string) ($due6 + 1)]), 'Due is only'));
+    $assert->that('money: zero / blank refused', str_contains($chk(['collect' => 'cash', 'amount' => '0']), 'amount') && str_contains($chk(['collect' => 'cash', 'amount' => '']), 'amount'));
+    $assert->that('money: UPI needs a 12-digit UTR', str_contains($chk(['collect' => 'upi', 'amount' => '10', 'utr' => '1234']), '12-digit'));
+    $assert->that('money: UPI refused without a shop UPI account', str_contains($chk(['collect' => 'upi', 'amount' => '10', 'utr' => '432188761290']), 'no UPI account'));
+    DB::table('payment_accounts')->insert(['name' => 'Shop UPI', 'type' => 'upi', 'upi_id' => 'shop@upi', 'is_default_upi' => 1, 'is_active' => 1, 'created_at' => $now, 'updated_at' => $now]);
+    $assert->equals('money: valid UPI passes', '', $chk(['collect' => 'upi', 'amount' => '10', 'utr' => '4321 8876 1290']));
+
+    // part payment in cash, through the controller path (check → deliver → record)
+    $part = round($due6 / 2, 2);
+    $c = \App\Services\Delivery\DoorPayments::check($order6, ['collect' => 'cash', 'amount' => (string) $part]);
+    Delivery::markDelivered($o6, $raju, $otp6);
+    $pay = \App\Services\Delivery\DoorPayments::record($o6, $raju, $c);
+    $o6r = DB::selectOne('SELECT payment_status, paid_amount, due_amount FROM orders WHERE id = ?', [$o6]);
+    $p6 = DB::selectOne('SELECT * FROM payments WHERE id = ?', [$pay['payment_id']]);
+    $assert->that('money: door payment recorded at once', $p6['collected_via'] === 'door' && (int) $p6['collected_by'] === $raju && $p6['status'] === 'received' && $p6['method'] === 'cash');
+    $assert->that('money: part paid, rest still due', (float) $o6r['paid_amount'] === $part && abs((float) $o6r['due_amount'] - ($due6 - $part)) < 0.01 && $o6r['payment_status'] !== 'paid');
+
+    // full UPI on another order
+    $o7 = $mkOrder('9830077777');
+    $otp7 = $dispatch($o7, ['delivery_mode' => 'own', 'delivery_lead' => $raju]);
+    $order7 = DB::selectOne('SELECT * FROM orders WHERE id = ?', [$o7]);
+    $c7 = \App\Services\Delivery\DoorPayments::check($order7, ['collect' => 'upi', 'amount' => (string) $order7['due_amount'], 'utr' => '432188761290']);
+    Delivery::markDelivered($o7, $raju, $otp7);
+    \App\Services\Delivery\DoorPayments::record($o7, $raju, $c7);
+    $assert->equals('money: full UPI → order paid', 'paid', DB::table('orders')->where('id', $o7)->value('payment_status'));
+    $o8 = DB::selectOne('SELECT * FROM orders WHERE id = ?', [$mkOrder('9830088888')]);
+    $assert->that('money: same UTR again refused', str_contains((function () use ($o8): string {
+        try { \App\Services\Delivery\DoorPayments::check($o8, ['collect' => 'upi', 'amount' => '10', 'utr' => '432188761290']); return ''; } catch (OrderException $e) { return $e->getMessage(); }
+    })(), 'already used'));
+
+    // daily summary
+    $sum = array_column(\App\Services\Delivery\DoorPayments::dailySummary(Delivery::today()), null, 'name');
+    $rj = $sum['Raju'];
+    $assert->that('summary: Raju’s delivered / failed counted', $rj['delivered'] === 3 && $rj['failed'] === 2);
+    $assert->that('summary: cash + UPI add up', $rj['cash'] === $part && $rj['upi'] === round((float) $order7['due_amount'], 2) && $rj['total'] === round($rj['cash'] + $rj['upi'], 2) && count($rj['payments']) === 2);
+    $assert->that('summary: Bapi has no money', $sum['Bapi']['total'] === 0.0);
+    $assert->that('summary: another day is empty', \App\Services\Delivery\DoorPayments::dailySummary('2020-01-01')[0]['total'] === 0.0);
+
+    // ---- HTTP: deliver with money through the form ----
+    $o9 = $mkOrder('9830099999');
+    $otp9 = $dispatch($o9, ['delivery_mode' => 'own', 'delivery_lead' => $raju]);
+    $due9 = (float) DB::table('orders')->where('id', $o9)->value('due_amount');
+    $fresh();
+    Guard::attempt('9830000002', 'pass-9830000002');
+    $assert->that('http: deliver sheet shows Cash / UPI / Not collected', str_contains($h = $get('deliver=' . $o9)->getContent(), 'name="collect" value="cash"') && str_contains($h, 'value="upi"') && str_contains($h, 'Not collected'));
+    $assert->equals('http: too much money → back to the sheet, not delivered', 302, $post('/admin/delivery/' . $o9 . '/delivered', ['otp' => $otp9, 'collect' => 'cash', 'amount' => (string) ($due9 + 50)]));
+    $assert->that('http: …order still out, code not used', DB::table('orders')->where('id', $o9)->value('order_status') === 'dispatched' && (int) DB::table('order_deliveries')->where('order_id', $o9)->value('otp_attempts') === 0);
+    $post('/admin/delivery/' . $o9 . '/delivered', ['otp' => $otp9, 'collect' => 'cash', 'amount' => (string) $due9]);
+    $assert->that('http: delivered + paid in one go', DB::selectOne('SELECT order_status, payment_status FROM orders WHERE id = ?', [$o9]) == ['order_status' => 'delivered', 'payment_status' => 'paid']);
+    $assert->that('http: delivered tab shows the takings', str_contains($h = $get('tab=done')->getContent(), 'Received today') && str_contains($h, 'Paid'));
+    $assert->equals('http: delivery boy can’t open the office list', 403, (function () use ($router): int {
+        try { return $router->dispatch(new Request('GET', '/admin/staff/delivery', [], [], [], ['REMOTE_ADDR' => '10.0.9.1'], [], null))->getStatus(); } catch (HttpException $e) { return $e->getStatusCode(); }
+    })());
+    $fresh();
+    Guard::attempt('9830000001', 'pass-9830000001');
+    $h = $router->dispatch(new Request('GET', '/admin/staff/delivery', [], [], [], ['REMOTE_ADDR' => '10.0.9.1'], [], null))->getContent();
+    $assert->that('office: delivery boys list renders with Raju’s money', str_contains($h, 'Delivery boys') && str_contains($h, 'Raju') && str_contains($h, '432188761290'));
+    $h = $router->dispatch(new Request('GET', '/admin/orders/' . $o7, [], [], [], ['REMOTE_ADDR' => '10.0.9.1'], [], null))->getContent();
+    $assert->that('office: order shows “at the door by Raju”', str_contains($h, 'at the door by Raju'));
+    $fresh();
 };

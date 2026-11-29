@@ -46,7 +46,7 @@ foreach ($history as $h) {
 foreach ($payments as $p) {
     $events[] = ['at' => $p['created_at'], 'tone' => $p['status'] === 'void' ? 'grey' : 'green', 'icon' => 'indian-rupee',
         'title' => $inr($p['amount']) . ' received' . ($p['status'] === 'void' ? ' (voided)' : ''),
-        'note' => $p['payment_number'] . ' · ' . ($methods[$p['method']] ?? $p['method']) . ($p['collected_via'] === 'window' ? ' via payment window' : ' at the shop') . ($p['status'] === 'void' ? ' · Voided: ' . $p['void_reason'] : '')];
+        'note' => $p['payment_number'] . ' · ' . ($methods[$p['method']] ?? $p['method']) . ($p['collected_via'] === 'window' ? ' via payment window' : ($p['collected_via'] === 'door' ? ' at the door by ' . ($p['collector_name'] ?? 'delivery') : ' at the shop')) . ($p['status'] === 'void' ? ' · Voided: ' . $p['void_reason'] : '')];
 }
 foreach ($refunds as $r) {
     $events[] = ['at' => $r['created_at'], 'tone' => $r['status'] === 'void' ? 'grey' : 'violet', 'icon' => 'undo-2',
@@ -250,8 +250,8 @@ include __DIR__ . '/../partials/header.php';
       <?php if ($payments || $refunds): ?>
       <ul class="pm-ledger">
         <?php foreach ($payments as $p): $void = $p['status'] === 'void'; ?>
-        <li class="<?= $void ? 'void' : '' ?>"><i data-lucide="<?= $p['collected_via'] === 'window' ? 'smartphone' : 'store' ?>"></i>
-          <div><b><?= $inr($p['amount']) ?></b> <span class="muted text-xs"><?= e($methods[$p['method']] ?? $p['method']) ?><?= $p['account_name'] ? ' · ' . e((string) $p['account_name']) : '' ?></span>
+        <li class="<?= $void ? 'void' : '' ?>"><i data-lucide="<?= ['window' => 'smartphone', 'door' => 'truck'][$p['collected_via']] ?? 'store' ?>"></i>
+          <div><b><?= $inr($p['amount']) ?></b> <span class="muted text-xs"><?= e($methods[$p['method']] ?? $p['method']) ?><?= $p['account_name'] ? ' · ' . e((string) $p['account_name']) : '' ?><?= $p['collected_via'] === 'door' ? ' · at the door by ' . e((string) ($p['collector_name'] ?? '—')) : '' ?></span>
             <small><?= e((string) $p['payment_number']) ?> · <?= $when($p['received_at'], 'j M, g:i a') ?><?= $p['reference'] ? ' · ' . e((string) $p['reference']) : '' ?><?= $void ? ' · voided: ' . e((string) $p['void_reason']) : '' ?></small></div>
           <span class="pm-ledger-acts"><a class="iconbtn" title="Print receipt" target="_blank" rel="noopener" href="<?= route('admin.payments.receipt', ['id' => $p['id']]) ?>"><i data-lucide="printer"></i></a>
             <?php if (!$void): ?><button type="button" class="iconbtn" title="Void (mistake)" data-pm-void data-url="<?= e(route('admin.payments.void', ['id' => $p['id']])) ?>" data-title="Void <?= e((string) $p['payment_number']) ?>"><i data-lucide="ban"></i></button><?php endif; ?></span></li>

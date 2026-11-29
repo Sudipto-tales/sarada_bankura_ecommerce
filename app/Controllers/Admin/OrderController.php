@@ -155,7 +155,7 @@ class OrderController
             'do' => (string) $request->query('do', ''),
             // Stage 5 — payment card + timeline
             'attempts' => DB::select("SELECT * FROM payment_attempts WHERE order_id = ? AND status <> 'open' ORDER BY id DESC", [$oid]),
-            'payments' => DB::select('SELECT p.*, pa.name AS account_name FROM payments p LEFT JOIN payment_accounts pa ON pa.id = p.payment_account_id WHERE p.order_id = ? ORDER BY p.received_at DESC, p.id DESC', [$oid]),
+            'payments' => DB::select('SELECT p.*, pa.name AS account_name, cu.name AS collector_name FROM payments p LEFT JOIN payment_accounts pa ON pa.id = p.payment_account_id LEFT JOIN admin_users cu ON cu.id = p.collected_by WHERE p.order_id = ? ORDER BY p.received_at DESC, p.id DESC', [$oid]),
             'refunds' => DB::select('SELECT r.*, pa.name AS account_name FROM payment_refunds r LEFT JOIN payment_accounts pa ON pa.id = r.payment_account_id WHERE r.order_id = ? ORDER BY r.refunded_at DESC, r.id DESC', [$oid]),
             'requests' => DB::select('SELECT * FROM payment_request_logs WHERE order_id = ? ORDER BY id DESC LIMIT 30', [$oid]),
             'payAccounts' => Accounts::all(true),

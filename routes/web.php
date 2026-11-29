@@ -142,6 +142,7 @@ $router->group(['prefix' => 'admin', 'middleware' => [\App\Middleware\AdminAuth:
     $router->get('/delivery', [$delivery, 'index'])->name('admin.delivery');
     $router->post('/delivery/{id}/delivered', [$delivery, 'delivered'])->name('admin.delivery.delivered')->middleware('throttle:30,1');
     $router->post('/delivery/{id}/failed', [$delivery, 'failed'])->name('admin.delivery.failed');
+    $router->get('/staff/delivery', [$delivery, 'boys'])->name('admin.delivery.boys');
     $router->get('/staff', [$staff, 'index'])->name('admin.staff');
     $router->post('/staff', [$staff, 'store'])->name('admin.staff.store');
     $router->post('/staff/{id}/update', [$staff, 'update'])->name('admin.staff.update');
