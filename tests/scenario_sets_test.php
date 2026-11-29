@@ -75,6 +75,22 @@ return function (Assert $assert): void {
     $assert->that('cart_items and order_items have set_id', DB::table('cart_items')->count() === 0
         && count(DB::select("SELECT set_id, set_name FROM order_items WHERE 1 = 0")) === 0);
 
+    // Product form: swatch slot + read-only "Scenario set" box (PR 2).
+    $img = imagecreatetruecolor(40, 40);
+    ob_start();
+    imagepng($img);
+    $png = (string) ob_get_clean();
+    $m = \App\Services\Media\MediaService::storeBytes($png, 'swatch.png', ['kinds' => ['image']]);
+    \App\Services\Media\MediaService::replaceRole('product', $p2, (int) $m['id'], 'swatch');
+    $req = new \Vayu\Http\Request('GET', '/admin/products/' . $p2 . '/edit', [], [], [], ['REMOTE_ADDR' => '10.0.6.1'], [], null);
+    $html = (string) (new \App\Controllers\Admin\ProductController())->edit($req, (string) $p2)->getContent();
+    $assert->that('product form: swatch slot and set box', str_contains($html, 'name="swatch"') && str_contains($html, 'Part 2 of 3 · Sea Scenario')
+        && str_contains($html, (string) route('admin.sets.edit', ['id' => $sid])));
+    $assert->that('product form: swatch is not treated as gallery or cover', \App\Services\Media\MediaService::linksFor('product', $p2, ['cover', 'gallery']) === []);
+    $html = (string) (new \App\Controllers\Admin\ProductController())->edit($req, (string) $other)->getContent();
+    $assert->that('product form: no set box for a product outside a set', str_contains($html, 'name="swatch"') && !str_contains($html, 'Open set'));
+    \App\Services\Media\MediaService::detachAll('product', $p2);
+
     Sets::delete($sid);
     $assert->that('delete: set and items gone, products stay', Sets::find($sid) === null && Sets::forProduct($p1) === null
         && DB::table('products')->where('id', $p1)->exists());

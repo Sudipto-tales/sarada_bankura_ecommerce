@@ -135,6 +135,8 @@ class ProductController
             'primaryCat' => (int) (array_values(array_filter($cats, static fn($c) => (int) $c['is_primary'] === 1))[0]['category_id'] ?? 0),
             'tagString' => implode(', ', array_map(static fn($t) => $t['name'], $tags)),
             'media' => Media::linksFor('product', $pid, ['cover', 'gallery', 'video']),
+            'swatch' => Media::linksFor('product', $pid, ['swatch'])[0] ?? null,
+            'setInfo' => \App\Services\Catalog\SetService::forProduct($pid),
             'variants' => $this->loadVariants($pid),
             'stockRow' => \App\Services\Inventory\InventoryService::stockFor($pid),
             'stockEnabled' => \App\Services\Inventory\InventorySettings::enabled(),
@@ -665,6 +667,16 @@ class ProductController
                 }
             } catch (MediaException $e) {
                 $errors[] = $e->getMessage();
+            }
+        }
+        // Square picker image for scenario-set parts (docs/scenario-sets.md); one per product.
+        $swatch = $request->file('swatch');
+        if ($swatch && $swatch->getError() !== UPLOAD_ERR_NO_FILE) {
+            try {
+                $m = Media::storeUpload($swatch, ['kinds' => ['image']]);
+                Media::replaceRole('product', $productId, (int) $m['id'], 'swatch');
+            } catch (MediaException $e) {
+                $errors[] = 'Swatch: ' . $e->getMessage();
             }
         }
         $sort = (int) (DB::selectOne("SELECT MAX(sort) AS s FROM media_links WHERE owner_type = 'product' AND owner_id = ?", [$productId])['s'] ?? 0);
