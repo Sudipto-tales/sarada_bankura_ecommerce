@@ -177,4 +177,80 @@ return function (Assert $assert): void {
     $html = $router->dispatch($req('GET', '/admin/orders/' . $o3))->getContent();
     $assert->that('page: dispatch dialog offers our delivery boys', str_contains($html, 'Our delivery boy') && str_contains($html, 'name="delivery_lead"') && str_contains($html, '>Raju</option>'));
     $fresh();
+
+    // ================= PR 2: the delivery boy's screen =================
+    $dispatch = static function (int $id, array $meta) use ($router): string {
+        return (string) Orders::transition($id, 'dispatched', $meta)['otp'];
+    };
+    $o4 = $mkOrder('9830044444');
+    $otp4 = $dispatch($o4, ['delivery_mode' => 'own', 'delivery_lead' => $raju, 'delivery_helpers' => [$bapi]]);
+    $o5 = $mkOrder('9830055555');
+    $dispatch($o5, ['delivery_mode' => 'own', 'delivery_lead' => $raju, 'planned_date' => $tomorrow]);
+    $mine = Delivery::myOrders($raju);
+    $ids = array_column($mine, 'id');
+    $assert->that('screen: today’s orders listed, tomorrow’s hidden', in_array($o4, $ids, true) && in_array($o2, $ids, true) && !in_array($o5, $ids, true) && !in_array($o1, $ids, true));
+    $row = array_column($mine, null, 'id')[$o4];
+    $assert->that('screen: card has address, phone, items, due — no prices', $row['address'] && $row['phone'] !== '' && $row['items'][0]['name'] === 'Ivory Cream'
+        && $row['due'] > 0 && !array_key_exists('unit_price', $row['items'][0]) && !array_key_exists('line_total', $row['items'][0]));
+    $assert->that('screen: helper sees it read-only', array_column(Delivery::myOrders($bapi), 'is_lead', 'id')[$o4] === false);
+    $assert->that('screen: earlier undelivered day still shows', (function () use ($o4, $raju): bool {
+        DB::update('UPDATE order_deliveries SET planned_date = ? WHERE order_id = ?', ['2020-01-01', $o4]);
+        $r = array_column(Delivery::myOrders($raju), null, 'id')[$o4] ?? null;
+        DB::update('UPDATE order_deliveries SET planned_date = ? WHERE order_id = ?', [Delivery::today(), $o4]);
+        return $r !== null && $r['late'] === true;
+    })());
+    $load = Delivery::loadList($mine);
+    $assert->that('load: same product added up across orders (4 + 4 boxes)', count($load) === 1 && $load[0]['qty'] === 8.0 && count($load[0]['parts']) === 2);
+    $assert->that('load: helper orders not on his van', Delivery::loadList(Delivery::myOrders($bapi)) === []);
+    $assert->equals('qty: plural units', '8 boxes', Delivery::qty(8, 'box'));
+
+    $assert->that('deliver: helper can’t mark', $nf(fn() => Delivery::markDelivered($o4, $bapi, $otp4)));
+    $wrong = $otp4 === '000000' ? '111111' : '000000';
+    $assert->that('deliver: wrong code refused with tries left', str_contains($err(fn() => Delivery::markDelivered($o4, $raju, $wrong)), 'tries left'));
+    $assert->equals('deliver: wrong code counted', 1, (int) DB::table('order_deliveries')->where('order_id', $o4)->value('otp_attempts'));
+    $att = Delivery::markDelivered($o4, $raju, $otp4, 'Unloaded at the back gate');
+    $assert->that('deliver: right code → delivered + attempt row', DB::table('orders')->where('id', $o4)->value('order_status') === 'delivered'
+        && DB::selectOne('SELECT outcome, admin_user_id FROM delivery_attempts WHERE id = ?', [$att]) == ['outcome' => 'delivered', 'admin_user_id' => $raju]);
+    $assert->that('deliver: history says who', str_contains((string) DB::table('order_status_history')->where('order_id', $o4)->where('new_status', 'delivered')->value('note'), 'Delivered by Raju'));
+    $assert->that('deliver: order leaves his list', !in_array($o4, array_column(Delivery::myOrders($raju), 'id'), true));
+
+    $assert->that('fail: reason required', str_contains($err(fn() => Delivery::markFailed($o2, $raju, 'bored')), 'Choose'));
+    Delivery::markFailed($o2, $raju, 'not_home', 'Back after 6 pm');
+    $r2 = array_column(Delivery::myOrders($raju), null, 'id')[$o2] ?? [];
+    $assert->that('fail: stays dispatched, try counted, reason on the card', DB::table('orders')->where('id', $o2)->value('order_status') === 'dispatched'
+        && ($r2['attempts'] ?? 0) === 1 && str_contains((string) ($r2['last_fail'] ?? ''), 'not at home'));
+    $assert->that('fail: office notified', (int) DB::table('notifications')->where('type', 'delivery.failed')->count() === 1);
+    $done = Delivery::doneOn($raju);
+    $assert->that('done: today’s delivered + failed, no phone / address', count($done) === 2 && !isset($done[0]['phone']) && !isset($done[0]['address']));
+
+    // ---- through the router, as Raju ----
+    $fresh();
+    Guard::attempt('9830000002', 'pass-9830000002');
+    $get = static fn(string $q = '') => $router->dispatch(new Request('GET', '/admin/delivery', $q === '' ? [] : (parse_str($q, $qq) ?: $qq), [], [], ['REMOTE_ADDR' => '10.0.9.1'], [], null));
+    $html = $get()->getContent();
+    $num2 = (string) DB::table('orders')->where('id', $o2)->value('order_number');
+    $assert->that('http: screen renders his orders', str_contains($html, 'Hi, Raju') && str_contains($html, e($num2)) && str_contains($html, 'Can’t deliver'));
+    $assert->that('http: load list tab', str_contains($get('tab=load')->getContent(), 'Load for today'));
+    $assert->that('http: delivered tab', str_contains($get('tab=done')->getContent(), 'Delivered with customer code'));
+    $assert->that('http: deliver sheet opens server-side', str_contains($get('deliver=' . $o2)->getContent(), 'Mark delivered'));
+    $assert->that('http: no sheet for someone else’s order', !str_contains($get('deliver=' . $o1)->getContent(), 'Mark delivered'));
+    $post = static function (string $path, array $body) use ($router): int {
+        try {
+            return $router->dispatch(new Request('POST', $path, [], $body, [], ['REMOTE_ADDR' => '10.0.9.1'], [], null))->getStatus();
+        } catch (HttpException $e) {
+            return $e->getStatusCode();
+        }
+    };
+    $assert->equals('http: marking an order not on his list → 404', 404, $post('/admin/delivery/' . $o1 . '/failed', ['reason' => 'not_home']));
+    $assert->equals('http: can’t-deliver posts and redirects', 302, $post('/admin/delivery/' . $o2 . '/failed', ['reason' => 'no_answer']));
+    Delivery::reassign($o2, ['delivery_lead' => $raju, 'delivery_helpers' => [$bapi]]);
+    $fresh();
+    Guard::attempt('9830000003', 'pass-9830000003');
+    $assert->that('http: helper sees the card without buttons', str_contains($h = $get()->getContent(), 'You’re helping on this one') && !str_contains($h, '/delivery/' . $o2 . '/delivered'));
+    $assert->equals('http: helper posting delivered → 404', 404, $post('/admin/delivery/' . $o2 . '/delivered', ['otp' => '123456']));
+    $fresh();
+    Guard::attempt('9830000001', 'pass-9830000001');
+    $html = $router->dispatch(new Request('GET', '/admin/orders/' . $o2, [], [], [], ['REMOTE_ADDR' => '10.0.9.1'], [], null))->getContent();
+    $assert->that('office: order page lists the failed tries', str_contains($html, 'Couldn’t deliver') && str_contains($html, 'Customer not at home') && str_contains($html, 'Back after 6 pm'));
+    $fresh();
 };

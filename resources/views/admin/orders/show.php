@@ -186,6 +186,15 @@ include __DIR__ . '/../partials/header.php';
         <dt>OTP</dt><dd><?= $delivery['otp_verified_at'] ? 'Verified ' . $when($delivery['otp_verified_at']) : ($delivery['delivery_date'] ? 'Confirmed manually' : 'Sent ' . $when($delivery['otp_sent_at']) . ' · ' . (int) $delivery['otp_attempts'] . ' wrong tr' . ((int) $delivery['otp_attempts'] === 1 ? 'y' : 'ies')) ?></dd>
         <?php if ($delivery['delivery_note']): ?><dt>Note</dt><dd><?= e((string) $delivery['delivery_note']) ?></dd><?php endif; ?>
       </dl>
+      <?php if ($deliveryAttempts): ?>
+      <ul class="stack" style="margin:12px 0 0;padding:0;list-style:none;gap:8px">
+        <?php foreach ($deliveryAttempts as $da): ?>
+        <li class="text-sm"><b><?= $da['outcome'] === 'delivered' ? 'Delivered' : 'Couldn’t deliver' ?></b> · <?= e((string) ($da['by_name'] ?? '—')) ?> · <?= $when($da['created_at']) ?>
+          <?php if ($da['reason_label']): ?><br><span class="ord-due"><?= e($da['reason_label']) ?></span><?php endif; ?><?php if ($da['note']): ?><br><span class="muted"><?= e((string) $da['note']) ?></span><?php endif; ?>
+          <?php if ($da['photos']): ?><span style="display:flex;gap:6px;margin-top:6px"><?php foreach ($da['photos'] as $mid): ?><a href="<?= route('admin.media.file', ['id' => $mid]) ?>" target="_blank" rel="noopener"><img src="<?= route('admin.media.file', ['id' => $mid]) ?>" alt="Delivery photo" loading="lazy" style="width:64px;height:64px;object-fit:cover;border-radius:10px"></a><?php endforeach; ?></span><?php endif; ?></li>
+        <?php endforeach; ?>
+      </ul>
+      <?php endif; ?>
       <?php if ($st === 'dispatched' && $deliveryStaff): $helperIds = array_column($deliveryHelpers, 'id'); ?>
       <details class="ord-reassign" style="margin-top:12px"><summary class="linkbtn"><?= $delivery['assigned_to'] ? 'Reassign / change date' : 'Give to our delivery boy' ?></summary>
         <form method="post" action="<?= route('admin.orders.delivery.assign', ['id' => $oid]) ?>" class="stack" style="margin-top:10px"><?= csrf_field() ?>
