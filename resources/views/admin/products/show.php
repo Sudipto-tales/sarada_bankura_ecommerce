@@ -88,6 +88,7 @@ include __DIR__ . '/../partials/header.php';
         <dt>Compare at</dt><dd><?= $pricing ? $money($pricing['compare_at_price'], $pricing['currency'] ?? 'INR') : '—' ?></dd>
         <dt>Cost</dt><dd><?= $pricing ? $money($pricing['cost_price'], $pricing['currency'] ?? 'INR') : '—' ?></dd>
         <?php if ($pricing && $pricing['pack_qty']): ?><dt>Pack</dt><dd><?= e(rtrim(rtrim((string) $pricing['pack_qty'], '0'), '.')) ?> <?= e((string) $pricing['pack_unit']) ?></dd><?php endif; ?>
+        <?php if ($pricing && ($boxLabel = \App\Services\Catalog\BoxContents::label(isset($pricing['pieces_per_box']) ? (int) $pricing['pieces_per_box'] : null, isset($pricing['piece_area']) ? (float) $pricing['piece_area'] : null, $pricing['pack_qty'] !== null ? (float) $pricing['pack_qty'] : null))): ?><dt>Box</dt><dd><?= e($boxLabel) ?></dd><?php endif; ?>
         <dt>Show price</dt><dd><?= (int) $p['show_price'] ? 'Yes' : 'No' ?></dd>
       </dl>
     </div>

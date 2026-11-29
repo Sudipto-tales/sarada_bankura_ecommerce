@@ -19,14 +19,14 @@
 
   <!-- ========== TOP: gallery + buy box ========== -->
   <section class="mt-5 grid lg:grid-cols-[minmax(0,1.15fr),minmax(0,1fr)] xl:grid-cols-[minmax(0,1.3fr),minmax(0,1fr)] gap-8 xl:gap-14 items-start">
-    <div class="lg:sticky lg:top-[92px]" data-map="product_media (is_cover, sort, type) — role: cover | gallery | room">
+    <div id="gal" class="lg:sticky lg:top-[92px]" data-map="product_media (is_cover, sort, type) — role: cover | gallery | room">
       <div class="grid grid-cols-[72px,1fr] sm:grid-cols-[84px,1fr] gap-3">
         <div id="thumbs" class="flex flex-col gap-2.5"></div>
         <div class="relative">
           <div id="mainImg" class="zoom relative aspect-[4/5] sm:aspect-square rounded-[24px] overflow-hidden bg-cream-200 bg-cover bg-center cursor-zoom-in" role="img"></div>
           <div id="imgBadges" class="absolute top-4 left-4 flex flex-col items-start gap-1.5 [&>span]:text-[11px] [&>span]:font-bold [&>span]:uppercase [&>span]:tracking-[.1em] [&>span]:px-2.5 [&>span]:py-1 [&>span]:rounded-md"></div>
           <button id="saveBtn" class="absolute top-4 right-4 w-11 h-11 rounded-full bg-white/90 backdrop-blur grid place-items-center shadow-card" aria-label="Save"></button>
-          <p class="mt-2.5 text-[12px] text-ink-400 flex items-center gap-1.5"><i data-lucide="info"></i> Natural stone — every lot varies. Ask for photos of the exact slabs we’ll send.</p>
+          <p id="shotNote" class="mt-2.5 text-[12px] text-ink-400 flex items-center gap-1.5"><i data-lucide="info"></i> Natural stone — every lot varies. Ask for photos of the exact slabs we’ll send.</p>
         </div>
       </div>
     </div>
@@ -97,7 +97,19 @@ document.title = `${p.name} — Maa Sarada`;
 let sel = selFromVariant(variantById(p, qs('v')) || defaultVariant(p));
 const cur = () => p.variants.length ? pickVariant(p, sel) : null;
 const isBox = () => unitOf(p, cur()) === 'box';
-let qty = isBox() ? 10 : 100, shot = 1;
+
+/* ---------- scenario set (Option B) ----------
+   This product may be ONE PART of a picture sold as separate boxes (product_set_items).
+   · Each part has its own page: product.html?slug=sea-scenario-part-2
+   · The "Full set" square stays on the part's page and switches to set mode: &set=1
+   · Design preview only: &out=2 marks Part 2 out of stock, to show the blocked states */
+const set = setOf(p), parts = set ? setParts(set) : [];
+if (set && qs('out')) { const x = parts[+qs('out') - 1]; if (x) x.p.stock = 'out'; }
+const setMode = !!set && qs('set') === '1';
+const partUrl = (slug, full = false) => `product.html?slug=${slug}${full ? '&set=1' : ''}${qs('out') ? '&out=' + encodeURIComponent(qs('out')) : ''}`;
+if (set) document.title = `${set.name} — ${setMode ? 'Full set' : 'Part ' + p.scenario_part} — Maa Sarada`;
+
+let qty = set ? 1 : isBox() ? 10 : 100, shot = set ? 0 : 1;
 
 /* breadcrumb from primary category */
 const prim = catById(p.primary), par = prim && prim.parent_id ? catById(prim.parent_id) : null;
@@ -105,11 +117,19 @@ $('#crumbs').innerHTML = [['index.html', 'Home'], ['shop.html', 'Shop'], par && 
   .map(([h, l]) => `<a href="${h}" class="hover:text-ink">${l}</a><i data-lucide="chevron-right" class="!w-3.5 !h-3.5"></i>`).join('') + `<span class="text-ink font-semibold truncate">${esc(p.name)}</span>`;
 
 /* gallery */
-const shots = [p.img, p.room, ...p.gallery];
+/* Scenario parts: the gallery CHANGES with the choice.
+   Part chosen → this part's design, where it sits in the full scene, one box on a wall, the full scene.
+   Full set    → the full scene, each part's design, the full scene on a wall. */
+const shots = !set ? [p.img, p.room, ...p.gallery].map(src => ({ src, label: '' }))
+  : setMode ? [{ src: set.gallery[0], label: 'Full scenario — all 3 parts' }, ...parts.map(i => ({ src: i.p.img, label: i.part_label })), { src: set.gallery[1], label: 'The full scene on a wall' }]
+  : [{ src: p.img, label: `Part ${p.scenario_part} · tile design` }, { src: p.where, label: `Where Part ${p.scenario_part} sits in the full scene` },
+     { src: p.room, label: `One box of Part ${p.scenario_part} on a wall` }, { src: set.gallery[0], label: 'Full scenario — all 3 parts' }];
+if (set) $('#gal').dataset.map = setMode ? 'product_sets media (cover, gallery) + each part product’s cover' : 'this part’s media (cover, room) + “where it sits” + product_sets cover';
 function renderGallery() {
-  $('#thumbs').innerHTML = shots.map((s, i) => `<button class="aspect-square rounded-xl overflow-hidden ring-2 ${i === shot ? 'ring-ink' : 'ring-transparent hover:ring-ink/30'}" data-shot="${i}" aria-label="Image ${i + 1}"><img src="${s}" alt="" class="w-full h-full object-cover"></button>`).join('');
-  const m = $('#mainImg'); m.style.backgroundImage = `url("${shots[shot]}")`; m.setAttribute('aria-label', `${p.name} — image ${shot + 1}`);
-  $('#imgBadges').innerHTML = badgeHtml(p);
+  $('#thumbs').innerHTML = shots.map((s, i) => `<button class="aspect-square rounded-xl overflow-hidden ring-2 ${i === shot ? 'ring-ink' : 'ring-transparent hover:ring-ink/30'}" data-shot="${i}" aria-label="${s.label ? esc(s.label) : 'Image ' + (i + 1)}"><img src="${s.src}" alt="" class="w-full h-full object-cover"></button>`).join('');
+  const m = $('#mainImg'); m.style.backgroundImage = `url("${shots[shot].src}")`; m.setAttribute('aria-label', `${p.name} — ${shots[shot].label || 'image ' + (shot + 1)}`);
+  $('#imgBadges').innerHTML = badgeHtml(p) + (shots[shot].label ? `<span class="bg-white/95 text-ink !normal-case !tracking-normal !text-[12.5px]">${esc(shots[shot].label)}</span>` : '');
+  if (set) $('#shotNote').innerHTML = `<i data-lucide="info"></i> ${setMode ? `Image ${shot + 1} of ${shots.length} · showing the full set and each of its ${parts.length} boxes.` : `Image ${shot + 1} of ${shots.length} · showing Part ${p.scenario_part} only. Pick another square to see that part’s photos.`}`;
   const on = saved.has(p.slug); $('#saveBtn').innerHTML = `<i data-lucide="heart" class="${on ? 'text-copper' : ''}" ${on ? 'fill="currentColor"' : ''}></i>`; icons();
 }
 $('#thumbs').onclick = e => { const b = e.target.closest('[data-shot]'); if (b) { shot = +b.dataset.shot; renderGallery(); } };
@@ -117,8 +137,84 @@ $('#mainImg').onmousemove = e => { const r = e.currentTarget.getBoundingClientRe
 $('#mainImg').onmouseleave = e => { e.currentTarget.style.backgroundSize = 'cover'; e.currentTarget.style.backgroundPosition = 'center'; };
 $('#saveBtn').onclick = () => { toast(saved.toggle(p.slug) ? 'Saved' : 'Removed from saved'); renderGallery(); };
 
+/* buy box — scenario part / full set */
+const trustRow = () => `<div class="mt-5 grid grid-cols-3 gap-2 text-center text-[12px] text-ink-500">
+      <div class="bg-white rounded-xl py-3 border border-ink/5"><i data-lucide="truck" class="mx-auto text-teal"></i><p class="mt-1">Delivery included</p></div>
+      <div class="bg-white rounded-xl py-3 border border-ink/5"><i data-lucide="smartphone" class="mx-auto text-teal"></i><p class="mt-1">${BUSINESS.advance_percent}% UPI advance</p></div>
+      <div class="bg-white rounded-xl py-3 border border-ink/5"><i data-lucide="receipt-text" class="mx-auto text-teal"></i><p class="mt-1">GST invoice</p></div>
+    </div>`;
+function scenarioBox() {
+  const n = p.scenario_part, part = parts.find(i => i.p.id === p.id), canSet = setBuyable(set), sum = setSum(set), save = sum - set.set_price;
+  const price = setMode ? set.set_price : p.pricing.price, out = setMode ? !canSet : p.stock === 'out';
+  const line = round2(price * qty), gst = round2(line * BUSINESS.gst_percent / 100), boxes = setMode ? qty * parts.length : qty;
+  const missing = parts.filter(i => i.p.stock === 'out').map(i => i.part_label).join(', ');
+  // one square tile in the picker: a part links to ITS OWN product page; "Full set" stays here with &set=1
+  const tile = (href, img, label, name, sub, on, off) => `<a href="${href}" class="group flex flex-col items-center gap-1 text-center rounded-2xl py-2 ${off ? 'opacity-60' : ''}" aria-current="${on ? 'page' : 'false'}">
+      <span class="relative block w-full max-w-[96px] aspect-square rounded-2xl overflow-hidden bg-teal-100 shadow-card ${on ? 'ring-[3px] ring-teal ring-offset-2' : 'ring-1 ring-ink/10 group-hover:ring-ink/40'}"><img src="${img}" alt="" class="w-full h-full object-cover transition duration-300 group-hover:scale-105 ${off ? 'grayscale' : ''}">${on ? '<span class="absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-teal text-white grid place-items-center"><i data-lucide="check" class="!w-3 !h-3"></i></span>' : ''}</span>
+      <b class="text-[13px] mt-1 ${on ? 'text-teal' : ''}">${label}</b><span class="text-[11.5px] text-ink-500 leading-tight">${name}</span><span class="text-[11.5px] font-semibold leading-tight ${off ? 'text-copper' : 'text-ink'}">${sub}</span></a>`;
+  const pick = parts.map(i => tile(partUrl(i.p.slug), i.p.swatch, `Part ${i.p.scenario_part}`, i.part_label.split('· ')[1], i.p.stock === 'out' ? 'Out of stock' : inr(i.p.pricing.price), !setMode && i.p.id === p.id, i.p.stock === 'out')).join('')
+    + tile(partUrl(p.slug, true), set.scenario, 'Full set', `All ${parts.length} parts`, canSet ? inr(set.set_price) : 'Unavailable', setMode, !canSet);
+
+  return `<p class="text-[12px] uppercase tracking-[.18em] text-ink-400"><span class="text-teal font-semibold">Scenario set · ${parts.length} parts</span> · <span data-map="${setMode ? 'products.sku of every part' : 'products.sku (this part)'}">SKU ${setMode ? parts.map(i => i.p.sku).join(' + ') : p.sku}</span></p>
+    <h1 class="font-display text-[40px] sm:text-[48px] leading-[1.04] tracking-tight mt-2" data-map="product_sets.name">${esc(set.name)}</h1>
+    <p class="mt-2 text-[17px] font-semibold" data-map="${setMode ? 'all product_set_items' : 'product_set_items.part_label'}">${setMode ? `Complete set · ${parts.map(i => i.part_label).join(' + ')}` : `${esc(part.part_label)} <span class="text-ink-400 font-normal">— part ${n} of ${parts.length}</span>`}</p>
+    <p class="mt-3 text-ink-500 text-[15.5px] leading-relaxed">${esc(setMode ? set.description : p.short_description)}</p>
+
+    <button id="coin" type="button" class="mt-5 w-full flex items-center gap-4 text-left bg-teal-50 hover:bg-teal-100 rounded-2xl p-3 pr-4 transition" data-map="product_sets media role = scenario (small square of the full scene)">
+      <img src="${set.scenario}" alt="The full Sea scenario" class="w-[76px] h-[76px] sm:w-[84px] sm:h-[84px] rounded-xl object-cover ring-[3px] ring-white shadow-card shrink-0">
+      <span class="min-w-0"><b class="block text-[14.5px]">${setMode ? 'You are buying the whole picture' : `This is Part ${n} of ${parts.length} — the ${p.scenario_pos} section`}</b>
+        <span class="block text-[13px] text-ink-500 leading-snug mt-0.5">${setMode ? 'One box of each part. Lay them left to right: Sea, Fishes, Sea shore.' : 'Lay all three parts side by side to complete the Sea scenario.'}</span>
+        <span class="block text-[13px] font-semibold text-teal mt-1 underline underline-offset-2">${setMode ? 'See the full scenario' : `See where Part ${n} sits`}</span></span>
+    </button>
+
+    <div class="mt-6" data-map="product_set_items (sort, part_label) → each part product’s swatch, price, stock">
+      <p class="text-[11.5px] uppercase tracking-[.14em] font-semibold mb-1 text-ink-500">Choose a part <span class="normal-case tracking-normal font-normal text-ink">· ${setMode ? 'Full set' : esc(part.part_label)}</span></p>
+      <div class="grid grid-cols-4 gap-1 sm:gap-2">${pick}</div>
+      <p class="mt-1 text-[12.5px] text-ink-500 flex items-start gap-1.5"><i data-lucide="info" class="text-teal mt-0.5 shrink-0"></i> Each part is a separate box with its own design. Buy one part, or the full set to get the whole picture.</p>
+    </div>
+
+    <div class="mt-6 flex flex-wrap items-end gap-x-3 gap-y-1" data-map="${setMode ? 'product_sets.set_price vs sum of the part prices' : 'product_pricing.price (this part)'}">
+      <b class="font-display text-[42px] leading-none font-normal">${inr(price)}</b><span class="text-ink-500 pb-1">${setMode ? `/ set of ${parts.length} boxes` : '/ box'}</span>
+      ${setMode && save > 0 ? `<del class="text-ink-300 pb-1">${inr(sum)}</del><span class="pb-1 text-[13px] font-bold text-copper bg-copper-50 px-2 py-0.5 rounded-md">Save ${inr(save)}</span>` : ''}
+    </div>
+    <p class="text-[12.5px] text-ink-400 mt-1.5">${setMode ? `1 box of each part · covers ${round2(parts.length * p.pricing.pack_qty)} sq ft` : `1 box = ${p.pricing.pack_qty} sq ft`} · GST ${BUSINESS.gst_percent}% added at checkout · Delivery included</p>
+
+    <div class="mt-4 rounded-2xl border border-ink/10 bg-white px-4 py-3 text-[13.5px]" data-map="${setMode ? 'bag: 3 product lines (one per part) + set discount at checkout' : 'bag: 1 product line (this part only)'}">
+      <p class="font-semibold mb-1">${setMode ? 'What you get in one set' : 'What is in this box'}</p>
+      ${setMode ? parts.map(i => `<div class="flex justify-between gap-3 py-0.5"><span class="flex items-center gap-2"><img src="${i.p.swatch}" alt="" class="w-7 h-7 rounded-md object-cover">${esc(i.part_label)}</span><span class="text-ink-500">1 box · ${inr(i.p.pricing.price)}</span></div>`).join('')
+          + (save > 0 ? `<div class="flex justify-between gap-3 pt-1 mt-1 border-t border-ink/5 text-teal font-semibold"><span>Set discount</span><span>−${inr(save)}</span></div>` : '')
+        : `<p class="text-ink-500">10 tiles · 300 × 300 mm · ${p.pricing.pack_qty} sq ft — <b class="text-ink">Part ${n} design only</b>. The other parts are sold separately, or together as the full set.</p>`}
+    </div>
+
+    <div class="mt-4 rounded-[24px] bg-white border border-ink/5 p-5">
+      <div class="flex flex-wrap items-end gap-4 justify-between">
+        <div><span class="lbl">Quantity (${setMode ? 'sets' : 'boxes'})</span>
+          <div class="flex items-center h-12 rounded-full border border-ink/15 bg-cream-50 w-fit">
+            <button id="qMinus" class="w-12 h-12 grid place-items-center" aria-label="Less"><i data-lucide="minus"></i></button>
+            <input id="qty" type="number" min="1" step="1" value="${qty}" class="w-20 text-center bg-transparent font-semibold outline-none" aria-label="Quantity">
+            <button id="qPlus" class="w-12 h-12 grid place-items-center" aria-label="More"><i data-lucide="plus"></i></button></div>
+          <p class="text-[12px] text-ink-400 mt-1.5">${boxes} box${boxes > 1 ? 'es' : ''} in total</p></div>
+        <div class="text-right"><p class="text-[12px] text-ink-400">Line total</p><p class="font-display text-[26px] leading-tight">${inr(line)}</p><p class="text-[12px] text-ink-400">+ GST ${inr(gst)} · ${BUSINESS.advance_percent}% advance ${inr(ceil2((line + gst) * BUSINESS.advance_percent / 100))}</p></div>
+      </div>
+    </div>
+
+    ${out ? `<p class="mt-4 text-[13px] text-copper flex items-center gap-1.5" data-map="inventory_stock.status = out (per part product)"><i data-lucide="package-x"></i> ${setMode ? `The full set needs every part — ${esc(missing)} is out of stock.` : `Part ${n} is out of stock right now. The other parts can still be bought.`}</p>`
+      : !setMode && p.stock === 'low' ? `<p class="mt-4 text-[13px] text-copper flex items-center gap-1.5" data-map="inventory_stock.status = low (this part)"><i data-lucide="flame"></i> Only a few boxes of Part ${n} left — order soon.</p>`
+      : setMode ? `<p class="mt-4 text-[13px] text-teal flex items-center gap-1.5" data-map="every part in stock"><i data-lucide="check-circle-2"></i> All ${parts.length} parts in stock</p>` : ''}
+
+    <div class="mt-5 grid sm:grid-cols-2 gap-3">
+      ${out ? `<a href="https://wa.me/${BUSINESS.whatsapp}?text=${encodeURIComponent('Hi, please tell me when ' + set.name + (setMode ? ' (full set)' : ' Part ' + n) + ' is back in stock')}" class="btn btn-dark sm:col-span-2"><i data-lucide="bell"></i> Notify me when it is back</a>`
+        : `<button id="addBtn" class="btn btn-dark"><i data-lucide="shopping-bag"></i> ${setMode ? 'Add full set to bag' : `Add Part ${n} to bag`}</button><button id="buyNow" class="btn btn-copper">Buy now <i data-lucide="arrow-right"></i></button>`}
+    </div>
+
+    ${!setMode && canSet ? `<a href="${partUrl(p.slug, true)}" class="mt-4 flex items-center justify-between gap-3 rounded-2xl border border-dashed border-gold bg-cream-50 hover:bg-white px-4 py-3.5 text-[14px]" data-map="upsell: product_sets.set_price"><span class="flex items-center gap-3"><img src="${set.scenario}" alt="" class="w-10 h-10 rounded-lg object-cover shrink-0"><span><b>Want the whole scene?</b> Get all ${parts.length} parts for ${inr(set.set_price)}${save > 0 ? ` and save ${inr(save)}` : ''}.</span></span><span class="font-semibold text-teal whitespace-nowrap">Full set →</span></a>` : ''}
+    ${!setMode && !canSet && !out ? `<p class="mt-4 text-[13px] text-copper bg-copper-50 rounded-2xl px-4 py-3">The full set can’t be bought right now because ${esc(missing)} is out of stock. You can still buy this part on its own.</p>` : ''}
+    ${trustRow()}`;
+}
+
 /* buy box */
 function buyBox() {
+  if (set) return scenarioBox();
   const v = cur(), price = priceOf(p, v), cmp = compareOf(p, v), unit = unitOf(p, v), pack = p.pricing.pack_qty;
   const off = cmp ? Math.round((1 - price / cmp) * 100) : 0, line = round2(price * qty), gst = round2(line * BUSINESS.gst_percent / 100);
   const head = `<p class="text-[12px] uppercase tracking-[.18em] text-ink-400"><a href="shop.html?brand=${brandOf(p).slug}" class="hover:text-teal">${brandOf(p).name}</a> · <span data-map="products.sku / product_variants.sku">SKU ${v ? v.sku : p.sku}</span></p>
@@ -197,17 +293,55 @@ function renderBuy() {
     const set = n => { qty = Math.max(1, Math.round(n)); renderBuy(); renderBar(); };
     q.onchange = () => set(+q.value || 1);
     $('#qMinus').onclick = () => set(qty - (isBox() ? 1 : 10)); $('#qPlus').onclick = () => set(qty + (isBox() ? 1 : 10));
-    const calc = () => { const a = (+$('#cL').value || 0) * (+$('#cW').value || 0), w = a * 1.08, need = isBox() ? Math.ceil(w / p.pricing.pack_qty) : Math.ceil(w);
-      $('#cOut').textContent = `${a} sq ft + 8% wastage = ${Math.ceil(w)} sq ft${isBox() ? ` → ${need} boxes` : ''}`; return need; };
-    $('#cL').oninput = $('#cW').oninput = calc; calc(); $('#cUse').onclick = () => set(calc());
+    if ($('#cL')) { // room calculator (not shown for scenario parts)
+      const calc = () => { const a = (+$('#cL').value || 0) * (+$('#cW').value || 0), w = a * 1.08, need = isBox() ? Math.ceil(w / p.pricing.pack_qty) : Math.ceil(w);
+        $('#cOut').textContent = `${a} sq ft + 8% wastage = ${Math.ceil(w)} sq ft${isBox() ? ` → ${need} boxes` : ''}`; return need; };
+      $('#cL').oninput = $('#cW').oninput = calc; calc(); $('#cUse').onclick = () => set(calc());
+    }
   }
-  const add = () => { const v = cur(); bag.add(p.slug, v ? v.id : 0, qty); toast(`Added ${qty} ${unitOf(p, v)}${v ? ' · ' + variantTitle(v) : ''}`); };
+  if ($('#coin')) $('#coin').onclick = () => { shot = setMode ? 0 : 1; renderGallery(); if (innerWidth < 1024) $('#gal').scrollIntoView({ behavior: 'smooth' }); };
+  const add = setMode
+    ? () => { parts.forEach(i => bag.add(i.p.slug, 0, qty)); toast(`Added ${qty} full set${qty > 1 ? 's' : ''} — ${qty * parts.length} boxes (one line per part)`); } // PHP: Cart::addSet()
+    : () => { const v = cur(); bag.add(p.slug, v ? v.id : 0, qty); toast(`Added ${qty} ${unitOf(p, v)}${v ? ' · ' + variantTitle(v) : ''}${set ? ' · Part ' + p.scenario_part : ''}`); };
   if ($('#addBtn')) { $('#addBtn').onclick = add; $('#buyNow').onclick = () => { add(); location.href = 'checkout.html'; }; }
   icons();
 }
 
+/* scenario set: plain-language "how it works" card (replaces the variant table) */
+function renderScenarioDetails() {
+  const wrap = $('#variantTableWrap'), canSet = setBuyable(set), save = setSum(set) - set.set_price;
+  wrap.dataset.map = 'product_sets + product_set_items → part products (own SKU, price, stock)';
+  const step = (no, title, body) => `<li class="flex gap-3"><span class="w-9 h-9 rounded-full bg-teal-50 text-teal font-bold grid place-items-center shrink-0">${no}</span><p class="text-[14px] text-ink-500 leading-relaxed"><b class="text-ink">${title}</b> — ${body}</p></li>`;
+  const row = (href, img, name, sku, price, stock, here) => `<tr class="border-t border-ink/5 ${here ? 'bg-teal-50/60' : 'hover:bg-cream-50'}">
+      <td class="py-3 pr-4"><a href="${href}" class="flex items-center gap-3 font-semibold"><img src="${img}" alt="" class="w-10 h-10 rounded-lg object-cover">${name}</a></td>
+      <td class="py-3 pr-4 text-ink-400 text-[12.5px] font-mono">${sku}</td><td class="py-3 pr-4 text-right whitespace-nowrap font-semibold">${price}</td>
+      <td class="py-3 text-right text-[12px] ${here ? 'font-bold text-teal' : ''}">${here ? 'Viewing' : stock}</td></tr>`;
+  const stockText = x => x.stock === 'out' ? '<span class="text-copper font-semibold">Out of stock</span>' : x.stock === 'low' ? '<span class="text-copper">Few left</span>' : '<span class="text-ink-500">In stock</span>';
+  wrap.innerHTML = `<p class="eyebrow">How this scenario set works</p>
+    <h2 class="font-display text-[28px] leading-tight mt-1">One picture, ${parts.length} boxes</h2>
+    <p class="text-ink-500 mt-2 text-[14.5px]">${esc(set.description)}</p>
+    <figure class="mt-5"><img src="${set.banner}" alt="The full Sea scenario split into Part 1, Part 2 and Part 3" class="w-full rounded-2xl">
+      <figcaption class="mt-2 grid grid-cols-3 text-center text-[12.5px] text-ink-500">${parts.map(i => `<span class="${!setMode && i.p.id === p.id ? 'font-bold text-teal' : ''}">${esc(i.part_label)}<br><span class="text-ink-400">${i.p.scenario_pos}</span></span>`).join('')}</figcaption></figure>
+    <ol class="mt-6 space-y-3.5">
+      ${step(1, 'Pick one part', 'tap its square. The photos, price and stock switch to that box, and you get only that part’s design.')}
+      ${step(2, 'Or take the full set', `one box of each part${save > 0 ? `, ${inr(save)} cheaper than buying them one by one` : ''}. The bag shows the ${parts.length} boxes as separate lines.`)}
+      ${step(3, 'Lay them in order', 'Part 1 on the left, Part 2 in the middle, Part 3 on the right — the picture joins up across the joints.')}
+    </ol>
+    <div class="mt-6 overflow-x-auto"><table class="w-full text-[14px] min-w-[480px]">
+      <thead><tr class="text-left text-[12px] uppercase tracking-[.1em] text-ink-400"><th class="py-2 pr-4 font-semibold">Part</th><th class="py-2 pr-4 font-semibold">SKU</th><th class="py-2 pr-4 font-semibold text-right">Price</th><th class="py-2 font-semibold text-right">Stock</th></tr></thead>
+      <tbody>${parts.map(i => row(partUrl(i.p.slug), i.p.swatch, esc(i.part_label), i.p.sku, `${inr(i.p.pricing.price)}<span class="text-ink-400 text-[12px] font-normal">/box</span>`, stockText(i.p), !setMode && i.p.id === p.id)).join('')}
+        ${row(partUrl(p.slug, true), set.scenario, `Full set · all ${parts.length}`, parts.map(i => i.p.sku.slice(-1)).join('+'), inr(set.set_price), canSet ? `<span class="text-teal">Save ${inr(save)}</span>` : '<span class="text-copper font-semibold">Unavailable</span>', setMode)}</tbody></table></div>
+    <ul class="mt-6 space-y-2 text-[13.5px] text-ink-500">
+      <li class="flex gap-2"><i data-lucide="check" class="mt-0.5 text-teal shrink-0"></i>Buying one part gives only that part’s design — the picture stays incomplete until you add the others.</li>
+      <li class="flex gap-2"><i data-lucide="check" class="mt-0.5 text-teal shrink-0"></i>Order all parts together so the tiles come from the same batch and the colours match.</li>
+      <li class="flex gap-2"><i data-lucide="check" class="mt-0.5 text-teal shrink-0"></i>Need a bigger wall? 2 full sets repeat the picture twice.</li>
+    </ul>
+    <p class="mt-5 text-[12px] text-ink-400 border border-dashed border-ink/15 rounded-xl px-3 py-2">Design preview: <a href="${qs('out') ? `product.html?slug=${p.slug}${setMode ? '&set=1' : ''}` : partUrl(p.slug, setMode) + '&out=2'}" class="text-teal font-semibold">${qs('out') ? 'Put every part back in stock' : 'See Part 2 out of stock'}</a> to check the blocked states.</p>`;
+}
+
 /* variant table */
 function renderVariantTable() {
+  if (set) return renderScenarioDetails();
   if (!p.variants.length) { $('#variantTableWrap').innerHTML = `<p class="eyebrow">Options</p><h2 class="font-display text-[28px] leading-tight mt-1">One size, one finish</h2><p class="text-ink-500 mt-2 text-[14.5px]">${esc(p.name)} comes as ${[p.attrs.thickness, p.attrs.finish].filter(Boolean).join(', ') || 'a single option'}. ${p.show_price && !p.is_enquiry_only ? `Priced at ${inr(p.pricing.price)} / ${p.pricing.unit}.` : ''}</p>`; return; }
   const groups = p.options.map(id => OPTION_GROUPS.find(g => g.id === id)), v0 = cur();
   $('#vTable').innerHTML = `<thead><tr class="text-left text-[12px] uppercase tracking-[.1em] text-ink-400">${groups.map(g => `<th class="py-2 pr-4 font-semibold">${g.name}</th>`).join('')}<th class="py-2 pr-4 font-semibold">SKU</th><th class="py-2 pr-4 font-semibold text-right">Price</th><th class="py-2 font-semibold text-right">Status</th></tr></thead>
@@ -257,6 +391,12 @@ function renderStatic() {
 }
 
 function renderBar() {
+  if (set) {
+    const out = setMode ? !setBuyable(set) : p.stock === 'out', price = setMode ? set.set_price : p.pricing.price;
+    $('#mbar').innerHTML = out ? `<a href="#buy" class="btn btn-dark !h-11 w-full"><i data-lucide="bell"></i> Notify me</a>`
+      : `<div class="leading-tight flex-1 min-w-0"><b class="text-[17px]">${inr(round2(price * qty))}</b><p class="text-[11.5px] text-ink-500 truncate">${setMode ? `${qty} full set · ${qty * parts.length} boxes` : `${qty} box · Part ${p.scenario_part}`}</p></div><a href="#buy" class="btn btn-line !h-11 !px-3 text-[13px]">Change part</a><button class="btn btn-dark !h-11" onclick="$('#addBtn').click()"><i data-lucide="shopping-bag"></i> Add</button>`;
+    icons(); return;
+  }
   const v = cur(), ok = purchasable(p) && p.stock !== 'out';
   $('#mbar').innerHTML = ok ? `<div class="leading-tight flex-1 min-w-0"><b class="text-[17px]">${inr(round2(priceOf(p, v) * qty))}</b><p class="text-[11.5px] text-ink-500 truncate">${qty} ${unitOf(p, v)}${v ? ' · ' + variantTitle(v) : ''}</p></div><button class="btn btn-dark !h-11" onclick="$('#addBtn').click()"><i data-lucide="shopping-bag"></i> Add</button>`
     : `<a href="#buy" class="btn btn-dark !h-11 w-full">${p.status === 'coming_soon' ? 'Notify me' : p.stock === 'out' ? 'Ask for restock' : 'Request a quote'}</a>`;

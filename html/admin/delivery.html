@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>Deliveries — Ma Sarada</title>
+<script src="https://cdn.tailwindcss.com/3.4.16"></script>
+<script src="https://unpkg.com/lucide@0.544.0/dist/umd/lucide.min.js"></script>
+<script>
+ tailwind.config={theme:{extend:{colors:{sand:'#eee6d6',cream:'#f7f2e8',ink:'#292923',gold:'#efb323',muted:'#77766d',line:'#e7dece',mint:'#dff2e5'}}}}
+</script>
+<style>
+ body{background:#eee6d6;color:#292923;font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-tap-highlight-color:transparent}
+ .panel{background:rgba(250,247,239,.92);border:1px solid rgba(255,255,255,.95);box-shadow:0 5px 20px rgba(77,62,34,.06)}
+ .tab{flex:1;height:40px;border-radius:12px;font-size:13px;font-weight:700;color:#77766d;display:flex;align-items:center;justify-content:center;gap:6px}
+ .tab[aria-selected="true"]{background:#fff;color:#292923;box-shadow:0 1px 3px rgba(77,62,34,.12)}
+ .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:48px;padding:0 18px;border-radius:14px;font-weight:700;font-size:14.5px}
+ .btn-go{background:#1f7a4d;color:#fff}.btn-go:active{background:#17603c}
+ .btn-ghost{background:#fff;border:1px solid #e7dece}
+ .btn:disabled{opacity:.4}
+ .ico{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;background:#fff;border:1px solid #e7dece}
+ .ico svg,.btn svg{width:19px;height:19px}
+ .field{width:100%;height:48px;padding:0 14px;border-radius:14px;background:#fff;border:1px solid #e1d7c5;font-size:16px;outline:none}
+ .field:focus{border-color:#1f7a4d;box-shadow:0 0 0 4px rgba(31,122,77,.12)}
+ .otp{width:46px;height:56px;text-align:center;font-size:24px;font-weight:800;border-radius:14px;background:#fff;border:1.5px solid #e1d7c5;outline:none}
+ .otp:focus{border-color:#1f7a4d}
+ .badge{font-size:11px;font-weight:750;padding:4px 9px;border-radius:999px;white-space:nowrap}
+ .sheet{transition:transform .25s ease}.sheet[hidden]{display:block!important;transform:translateY(105%);pointer-events:none}
+ .num{font-variant-numeric:tabular-nums}
+</style>
+</head>
+<body class="min-h-screen">
+<!--
+  Design reference for the delivery screen (docs/delivery.md). Real page: /admin/delivery, staff with only the
+  Delivery role land here and can open nothing else. Shapes: order_deliveries (+ assigned_to, attempts),
+  order_items (no prices), orders.due_amount, delivery_collections (new).
+  Design states: ?tab=todo|load|done · ?sheet=deliver|fail (first card) · ?otp=wrong · ?empty=1
+  Demo delivery code for every order: 123456.
+-->
+<div class="max-w-[480px] mx-auto min-h-screen flex flex-col pb-[env(safe-area-inset-bottom)]">
+
+  <!-- top bar -->
+  <header class="sticky top-0 z-20 bg-sand/95 backdrop-blur px-4 pt-4 pb-3">
+    <div class="flex items-center gap-3">
+      <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-yellow-300 to-amber-500 grid place-items-center text-amber-950"><i data-lucide="truck" class="w-5 h-5"></i></div>
+      <div class="min-w-0 flex-1"><p class="font-extrabold text-[17px] leading-tight">Hi, Raju</p><p class="text-[12px] text-muted" id="today"></p></div>
+      <button class="ico !w-10 !h-10" aria-label="Refresh" onclick="toast('List refreshed')"><i data-lucide="refresh-cw"></i></button>
+      <button class="ico !w-10 !h-10" aria-label="Log out" onclick="toast('Logged out (demo)')"><i data-lucide="log-out"></i></button>
+    </div>
+    <div class="mt-3 grid grid-cols-3 gap-2" id="stats"></div>
+    <div class="mt-3 flex gap-1 p-1 rounded-2xl bg-[#e4dac7]" role="tablist" id="tabs"></div>
+  </header>
+
+  <main id="view" class="flex-1 px-4 pb-8 space-y-3"></main>
+</div>
+
+<!-- bottom sheet -->
+<div id="scrim" class="fixed inset-0 z-30 bg-black/35" hidden onclick="closeSheet()"></div>
+<section id="sheet" class="sheet fixed inset-x-0 bottom-0 z-40 max-w-[480px] mx-auto bg-cream rounded-t-[28px] p-5 pb-[calc(20px+env(safe-area-inset-bottom))] max-h-[92vh] overflow-y-auto" hidden aria-modal="true" role="dialog"></section>
+<div id="toast" class="fixed z-50 left-1/2 -translate-x-1/2 bottom-6 bg-ink text-white text-[13.5px] font-semibold px-4 py-3 rounded-2xl shadow-lg opacity-0 transition-opacity pointer-events-none"></div>
+
+<script>
+const q = new URLSearchParams(location.search);
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const inr = n => '₹' + Number(n).toLocaleString('en-IN');
+const icons = () => window.lucide && lucide.createIcons();
+let tt; function toast(m) { const t = $('#toast'); t.textContent = m; t.style.opacity = 1; clearTimeout(tt); tt = setTimeout(() => t.style.opacity = 0, 2200); }
+
+/* ---------- demo data: only what the delivery role may see (no prices except the amount to collect) ---------- */
+const ORDERS = q.get('empty') ? [] : [
+  { id: 41, no: 'MSO/26-27/0041', name: 'Ritika Sen', phone: '+91 98300 11223', address: '12/3 Lalbazar, near Kali Mandir, Bankura 722101', landmark: 'Blue gate, 1st floor', due: 0, when: 'Today', note: 'Call before coming. Unload at the back gate.',
+    items: [{ name: 'Ivory Cream 600×600', opt: 'Polished', qty: 37, unit: 'box', pcs: 148, sqft: 573.5 }, { name: 'Tile adhesive 20 kg', opt: '', qty: 12, unit: 'bag' }] },
+  { id: 43, no: 'MSO/26-27/0043', name: 'Amit Ghosh', phone: '+91 90070 44556', address: 'Plot 7, Kenduadihi, Bankura 722102', landmark: 'Opposite SBI ATM', due: 18450, when: 'Today',
+    items: [{ name: 'Oak Plank Wood-look 200×1200', opt: '', qty: 20, unit: 'box', pcs: 120, sqft: 310 }, { name: 'Glossy Aqua Wall 300×450', opt: '', qty: 9, unit: 'box', pcs: 72, sqft: 104.6 }] },
+  { id: 44, no: 'MSO/26-27/0044', name: 'Sabita Mondal', phone: '+91 79080 77889', address: 'Village Jagadalla, PO Onda, Bankura 722144', landmark: '', due: 0, when: 'Today', attempts: 1, lastFail: 'Customer not at home · yesterday 4:10 pm',
+    items: [{ name: 'Rajnagar Pink marble', opt: '18 mm', qty: 120, unit: 'sq ft' }] },
+  { id: 46, no: 'MSO/26-27/0046', name: 'Pradip Kar', phone: '+91 83890 22110', address: 'Machantala More, Bankura 722101', landmark: 'Kar Medical Store', due: 6200, when: 'Tomorrow',
+    items: [{ name: 'Ivory Cream 600×600', opt: 'Honed', qty: 8, unit: 'box', pcs: 32, sqft: 124 }, { name: 'Subway White 75×300', opt: '', qty: 3, unit: 'box', pcs: 132, sqft: 32 }] }
+];
+const DONE = [
+  { no: 'MSO/26-27/0039', name: 'Tapas Dutta', time: 'Today 11:42 am', by: 'Customer code', collected: { amount: 12000, method: 'Cash', status: 'to confirm' }, items: 3 },
+  { no: 'MSO/26-27/0036', name: 'Mou Banerjee', time: 'Yesterday 5:20 pm', by: 'Customer code', collected: null, items: 1 },
+  { no: 'MSO/26-27/0031', name: 'Arijit Pal', time: '26 Nov, 1:05 pm', by: 'Customer code', collected: { amount: 4500, method: 'UPI · 4321 8876 1290', status: 'confirmed' }, items: 2 }
+];
+const FAIL_REASONS = ['Customer not at home', 'Phone not answered', 'Wrong or incomplete address', 'Customer asked to come another day', 'Customer refused the goods', 'Goods damaged on the way', 'Vehicle problem'];
+
+let tab = ['todo', 'load', 'done'].includes(q.get('tab')) ? q.get('tab') : 'todo', loaded = {};
+const qty = it => `${it.qty.toLocaleString('en-IN')} ${it.unit === 'box' ? (it.qty === 1 ? 'box' : 'boxes') : it.unit === 'bag' ? (it.qty === 1 ? 'bag' : 'bags') : it.unit}`;
+const today = ORDERS.filter(o => o.when === 'Today');
+
+$('#today').textContent = new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' }) + ' · IST';
+
+function renderHead() {
+  const toCollect = ORDERS.reduce((s, o) => s + o.due, 0);
+  const stat = (v, l, cls = '') => `<div class="panel rounded-2xl px-3 py-2.5"><p class="font-extrabold text-[20px] leading-none num ${cls}">${v}</p><p class="text-[11px] text-muted mt-1">${l}</p></div>`;
+  $('#stats').innerHTML = stat(ORDERS.length, 'to deliver') + stat(DONE.filter(d => d.time.startsWith('Today')).length, 'done today', 'text-[#1f7a4d]') + stat(inr(toCollect), 'to collect', toCollect ? 'text-[#a35d12]' : '');
+  $('#tabs').innerHTML = [['todo', 'To deliver', 'map-pin', ORDERS.length], ['load', 'Load list', 'package', ''], ['done', 'Delivered', 'circle-check', '']].map(([k, l, ic, c]) =>
+    `<button class="tab" role="tab" aria-selected="${tab === k}" data-tab="${k}"><i data-lucide="${ic}" class="w-4 h-4"></i>${l}${c !== '' ? ` <span class="badge bg-ink text-white !px-1.5 !py-0.5">${c}</span>` : ''}</button>`).join('');
+}
+
+/* ---------- To deliver ---------- */
+function card(o) {
+  const maps = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(o.address);
+  const wa = 'https://wa.me/' + o.phone.replace(/\D/g, '');
+  return `<article class="panel rounded-[22px] p-4" id="o${o.id}">
+    <div class="flex items-start gap-2">
+      <div class="min-w-0 flex-1"><p class="text-[11.5px] font-semibold text-muted num">${o.no}</p><h2 class="font-extrabold text-[18px] leading-tight mt-0.5">${esc(o.name)}</h2></div>
+      <span class="badge ${o.when === 'Today' ? 'bg-amber-100 text-amber-800' : 'bg-stone-200 text-stone-600'}">${o.when}</span></div>
+    ${o.attempts ? `<p class="mt-2 text-[12.5px] rounded-xl bg-orange-50 text-orange-800 px-3 py-2 flex gap-2"><i data-lucide="rotate-ccw" class="w-4 h-4 shrink-0 mt-px"></i>Try ${o.attempts + 1} · last time: ${esc(o.lastFail)}</p>` : ''}
+    <div class="mt-3 flex gap-3"><i data-lucide="map-pin" class="w-4 h-4 text-muted shrink-0 mt-0.5"></i><div class="text-[14px] leading-snug">${esc(o.address)}${o.landmark ? `<p class="text-[12.5px] text-muted mt-0.5">Landmark: ${esc(o.landmark)}</p>` : ''}</div></div>
+    ${o.note ? `<p class="mt-2 text-[12.5px] text-muted flex gap-3"><i data-lucide="message-square-text" class="w-4 h-4 shrink-0"></i>${esc(o.note)}</p>` : ''}
+    <div class="mt-3 grid grid-cols-3 gap-2">
+      <a class="btn btn-ghost !h-11 !text-[13px] !px-2" href="tel:${o.phone.replace(/\s/g, '')}"><i data-lucide="phone"></i>Call</a>
+      <a class="btn btn-ghost !h-11 !text-[13px] !px-2" href="${wa}" target="_blank" rel="noopener"><i data-lucide="message-circle"></i>WhatsApp</a>
+      <a class="btn btn-ghost !h-11 !text-[13px] !px-2" href="${maps}" target="_blank" rel="noopener"><i data-lucide="navigation"></i>Map</a></div>
+    <ul class="mt-3 rounded-2xl bg-white border border-line divide-y divide-line">${o.items.map(it => `<li class="px-3 py-2.5 flex items-start gap-3">
+        <div class="min-w-0 flex-1"><p class="text-[14px] font-semibold leading-tight">${esc(it.name)}</p>${it.opt ? `<p class="text-[12px] text-muted">${esc(it.opt)}</p>` : ''}</div>
+        <div class="text-right shrink-0"><p class="text-[14px] font-extrabold num">${qty(it)}</p>${it.pcs ? `<p class="text-[11.5px] text-muted num">${it.pcs} pcs · ${it.sqft} sq ft</p>` : ''}</div></li>`).join('')}</ul>
+    <div class="mt-3 rounded-2xl px-3 py-2.5 flex items-center gap-2 ${o.due ? 'bg-amber-100 text-amber-900' : 'bg-mint text-[#1f6a45]'}">
+      <i data-lucide="${o.due ? 'hand-coins' : 'badge-check'}" class="w-5 h-5"></i>
+      <span class="text-[14px] font-bold">${o.due ? `Collect ${inr(o.due)}` : 'Fully paid — collect nothing'}</span></div>
+    <div class="mt-3 grid grid-cols-[1fr,auto] gap-2">
+      <button class="btn btn-go" data-deliver="${o.id}"><i data-lucide="circle-check"></i>Delivered</button>
+      <button class="btn btn-ghost !px-4 text-[#a3401f]" data-fail="${o.id}"><i data-lucide="circle-x"></i>Can’t deliver</button></div>
+  </article>`;
+}
+function renderTodo() {
+  if (!ORDERS.length) return `<div class="panel rounded-[22px] p-8 text-center mt-2"><div class="w-14 h-14 mx-auto rounded-2xl bg-mint grid place-items-center text-[#1f7a4d]"><i data-lucide="party-popper"></i></div><h2 class="font-extrabold text-[18px] mt-3">Nothing to deliver</h2><p class="text-[13.5px] text-muted mt-1">The office will assign new orders here. You’ll get a notification.</p></div>`;
+  const groups = ['Today', 'Tomorrow'].map(w => [w, ORDERS.filter(o => o.when === w)]).filter(([, l]) => l.length);
+  return groups.map(([w, l]) => `<p class="text-[11px] font-extrabold tracking-[.08em] uppercase text-muted pt-2">${w} · ${l.length}</p>${l.map(card).join('')}`).join('');
+}
+
+/* ---------- Load list: everything to put on the vehicle for today ---------- */
+function renderLoad() {
+  const sum = {};
+  today.forEach(o => o.items.forEach(it => {
+    const k = it.name + '|' + it.opt + '|' + it.unit;
+    (sum[k] ||= { ...it, qty: 0, pcs: it.pcs ? 0 : null, sqft: 0, orders: [] });
+    sum[k].qty += it.qty; if (it.pcs) sum[k].pcs += it.pcs; sum[k].orders.push(`${o.no.split('/').pop()} · ${o.name.split(' ')[0]} · ${qty(it)}`);
+  }));
+  const rows = Object.entries(sum), done = rows.filter(([k]) => loaded[k]).length;
+  return `<div class="panel rounded-[22px] p-4">
+      <div class="flex items-center justify-between gap-2"><div><h2 class="font-extrabold text-[17px]">Load for today</h2><p class="text-[12.5px] text-muted">${today.length} orders · tick each item as it goes on the vehicle</p></div>
+        <span class="badge ${done === rows.length ? 'bg-mint text-[#1f6a45]' : 'bg-stone-200 text-stone-700'}">${done}/${rows.length} loaded</span></div>
+      <ul class="mt-3 space-y-2">${rows.map(([k, it]) => `<li><label class="flex items-start gap-3 rounded-2xl bg-white border ${loaded[k] ? 'border-[#9fd1b5] bg-mint/40' : 'border-line'} p-3 cursor-pointer">
+          <input type="checkbox" class="mt-1 w-5 h-5 accent-[#1f7a4d]" data-load="${esc(k)}" ${loaded[k] ? 'checked' : ''}>
+          <div class="min-w-0 flex-1"><p class="text-[14.5px] font-semibold leading-tight ${loaded[k] ? 'line-through text-muted' : ''}">${esc(it.name)}${it.opt ? ` <span class="text-muted font-normal">· ${esc(it.opt)}</span>` : ''}</p>
+            <p class="text-[11.5px] text-muted mt-1">${it.orders.map(esc).join('<br>')}</p></div>
+          <div class="text-right shrink-0"><p class="font-extrabold text-[17px] num">${qty(it)}</p>${it.pcs ? `<p class="text-[11.5px] text-muted num">${it.pcs} pcs</p>` : ''}</div></label></li>`).join('')}</ul>
+      <p class="text-[12px] text-muted mt-3 flex gap-2"><i data-lucide="info" class="w-4 h-4 shrink-0"></i>Count boxes, not pieces. Tomorrow’s orders are not in this list.</p></div>`;
+}
+
+/* ---------- Delivered (my history) ---------- */
+function renderDone() {
+  return `<p class="text-[11px] font-extrabold tracking-[.08em] uppercase text-muted pt-2">Last 7 days · ${DONE.length}</p>` + DONE.map(d => `<article class="panel rounded-[20px] p-4">
+      <div class="flex items-start gap-3"><div class="w-10 h-10 rounded-xl bg-mint text-[#1f7a4d] grid place-items-center shrink-0"><i data-lucide="circle-check" class="w-5 h-5"></i></div>
+        <div class="min-w-0 flex-1"><p class="font-bold text-[15px] leading-tight">${esc(d.name)}</p><p class="text-[12px] text-muted num">${d.no} · ${d.items} item${d.items > 1 ? 's' : ''}</p>
+          <p class="text-[12px] text-muted mt-1">${d.time} · ${d.by}</p></div></div>
+      ${d.collected ? `<div class="mt-3 rounded-xl px-3 py-2 text-[13px] flex items-center justify-between gap-2 ${d.collected.status === 'confirmed' ? 'bg-mint text-[#1f6a45]' : 'bg-amber-100 text-amber-900'}">
+        <span><b>${inr(d.collected.amount)}</b> ${esc(d.collected.method)}</span><span class="badge bg-white/70">${d.collected.status === 'confirmed' ? 'Office confirmed' : 'Hand over to office'}</span></div>` : ''}
+    </article>`).join('');
+}
+
+function render() {
+  renderHead();
+  $('#view').innerHTML = tab === 'todo' ? renderTodo() : tab === 'load' ? renderLoad() : renderDone();
+  icons();
+}
+
+/* ---------- sheets ---------- */
+function openSheet(html) { $('#sheet').innerHTML = html; $('#sheet').hidden = false; $('#scrim').hidden = false; icons(); }
+function closeSheet() { $('#sheet').hidden = true; $('#scrim').hidden = true; }
+const sheetHead = (title, o) => `<div class="w-10 h-1.5 rounded-full bg-stone-300 mx-auto -mt-1 mb-4"></div>
+  <div class="flex items-start gap-3"><div class="min-w-0 flex-1"><h2 class="font-extrabold text-[20px] leading-tight">${title}</h2><p class="text-[13px] text-muted num">${o.no} · ${esc(o.name)}</p></div>
+  <button class="ico !w-10 !h-10" onclick="closeSheet()" aria-label="Close"><i data-lucide="x"></i></button></div>`;
+
+function deliverSheet(o, wrong = false) {
+  openSheet(`${sheetHead('Mark delivered', o)}
+    <p class="mt-5 text-[14px] font-semibold">Ask ${esc(o.name.split(' ')[0])} for the 6-digit delivery code</p>
+    <p class="text-[12.5px] text-muted">We sent it to the customer on WhatsApp when the order left the shop.</p>
+    <div class="mt-3 flex justify-between gap-1.5" id="otpRow">${Array.from({ length: 6 }, (_, i) => `<input class="otp num" inputmode="numeric" maxlength="1" autocomplete="one-time-code" aria-label="Digit ${i + 1}" data-otp="${i}">`).join('')}</div>
+    <p id="otpErr" class="text-[13px] text-[#a3401f] font-semibold mt-2" ${wrong ? '' : 'hidden'}>Wrong code. 4 tries left.</p>
+    ${o.due ? `<div class="mt-5 rounded-2xl bg-amber-100 p-4">
+        <p class="text-[14px] font-bold text-amber-900">Collect ${inr(o.due)}</p>
+        <div class="mt-3 grid grid-cols-2 gap-2" id="method"><button class="btn btn-ghost !h-11 ring-2 ring-[#1f7a4d]" data-m="cash"><i data-lucide="banknote"></i>Cash</button><button class="btn btn-ghost !h-11" data-m="upi"><i data-lucide="smartphone"></i>UPI</button></div>
+        <label class="block mt-3"><span class="text-[12px] text-amber-900/80">Amount received</span><input class="field mt-1 num" inputmode="numeric" id="amt" value="${o.due}"></label>
+        <label class="block mt-2" id="utrBox" hidden><span class="text-[12px] text-amber-900/80">UPI reference (UTR), 12 digits</span><input class="field mt-1 num" inputmode="numeric" maxlength="12" placeholder="e.g. 432188761290"></label>
+        <p class="text-[12px] text-amber-900/80 mt-2">The office confirms this money when you hand it over. It shows as “to confirm” until then.</p></div>` : ''}
+    <label class="mt-5 flex items-center gap-3 rounded-2xl bg-white border border-dashed border-line p-3 cursor-pointer"><i data-lucide="camera" class="w-5 h-5 text-muted"></i><span class="text-[14px] flex-1">Photo of the unloaded goods <span class="text-muted">(optional)</span></span><input type="file" accept="image/*" capture="environment" class="sr-only"></label>
+    <button class="btn btn-go w-full mt-5" id="confirmDeliver" disabled><i data-lucide="circle-check"></i>Confirm delivery</button>
+    <p class="text-[12px] text-muted mt-3 text-center">Customer lost the code? Call the office — only they can mark it without a code.</p>`);
+  const boxes = [...document.querySelectorAll('[data-otp]')];
+  const code = () => boxes.map(b => b.value).join('');
+  boxes.forEach((b, i) => {
+    b.addEventListener('input', () => { b.value = b.value.replace(/\D/g, '').slice(-1); if (b.value && boxes[i + 1]) boxes[i + 1].focus(); $('#confirmDeliver').disabled = code().length !== 6; $('#otpErr').hidden = true; });
+    b.addEventListener('keydown', e => { if (e.key === 'Backspace' && !b.value && boxes[i - 1]) boxes[i - 1].focus(); });
+    b.addEventListener('paste', e => { const d = (e.clipboardData.getData('text').match(/\d/g) || []).slice(0, 6); if (d.length) { e.preventDefault(); boxes.forEach((x, j) => x.value = d[j] || ''); $('#confirmDeliver').disabled = d.length !== 6; } });
+  });
+  if (wrong) boxes.forEach((b, i) => b.value = '123450'[i]);
+  setTimeout(() => boxes[0].focus(), 260);
+  $('#method')?.addEventListener('click', e => { const m = e.target.closest('[data-m]'); if (!m) return; document.querySelectorAll('[data-m]').forEach(x => x.classList.toggle('ring-2', x === m)); document.querySelectorAll('[data-m]').forEach(x => x.classList.toggle('ring-[#1f7a4d]', x === m)); $('#utrBox').hidden = m.dataset.m !== 'upi'; });
+  $('#confirmDeliver').onclick = () => {
+    if (code() !== '123456') { $('#otpErr').hidden = false; boxes.forEach(b => b.value = ''); boxes[0].focus(); $('#confirmDeliver').disabled = true; return; }
+    const i = ORDERS.indexOf(o); ORDERS.splice(i, 1);
+    DONE.unshift({ no: o.no, name: o.name, time: 'Today ' + new Date().toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' }), by: 'Customer code', collected: o.due ? { amount: +($('#amt').value || 0), method: $('#utrBox').hidden ? 'Cash' : 'UPI', status: 'to confirm' } : null, items: o.items.length });
+    closeSheet(); render(); toast(`${o.no.split('/').pop()} delivered ✓`);
+  };
+}
+
+function failSheet(o) {
+  openSheet(`${sheetHead('Can’t deliver', o)}
+    <p class="mt-5 text-[14px] font-semibold">What happened?</p>
+    <div class="mt-2 space-y-2" id="reasons">${FAIL_REASONS.map((r, i) => `<label class="flex items-center gap-3 rounded-2xl bg-white border border-line px-3 h-12 cursor-pointer"><input type="radio" name="reason" value="${i}" class="w-5 h-5 accent-[#a3401f]"><span class="text-[14px]">${r}</span></label>`).join('')}</div>
+    <label class="block mt-3"><span class="text-[12px] text-muted">Note for the office (optional)</span><textarea class="field !h-20 py-3 mt-1" maxlength="300" placeholder="e.g. Neighbour says they come back after 6 pm"></textarea></label>
+    <button class="btn w-full mt-5 bg-[#a3401f] text-white" id="confirmFail" disabled><i data-lucide="circle-x"></i>Report to office</button>
+    <p class="text-[12px] text-muted mt-3 text-center">The goods come back with you. The office will set a new day or call the customer.</p>`);
+  $('#reasons').addEventListener('change', () => $('#confirmFail').disabled = false);
+  $('#confirmFail').onclick = () => { o.attempts = (o.attempts || 0) + 1; o.lastFail = FAIL_REASONS[+document.querySelector('[name=reason]:checked').value] + ' · just now'; closeSheet(); render(); toast('Office has been told'); };
+}
+
+/* ---------- events ---------- */
+$('#tabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) { tab = b.dataset.tab; history.replaceState(null, '', '?tab=' + tab); render(); scrollTo(0, 0); } });
+$('#view').addEventListener('click', e => {
+  const d = e.target.closest('[data-deliver]'), f = e.target.closest('[data-fail]');
+  if (d) deliverSheet(ORDERS.find(o => o.id === +d.dataset.deliver));
+  if (f) failSheet(ORDERS.find(o => o.id === +f.dataset.fail));
+});
+$('#view').addEventListener('change', e => { const k = e.target.dataset.load; if (k !== undefined) { loaded[k] = e.target.checked; render(); } });
+addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
+
+render();
+if (ORDERS[0] && q.get('sheet') === 'deliver') deliverSheet(ORDERS[0], q.get('otp') === 'wrong');
+if (ORDERS[0] && q.get('sheet') === 'fail') failSheet(ORDERS[0]);
+</script>
+</body>
+</html>
