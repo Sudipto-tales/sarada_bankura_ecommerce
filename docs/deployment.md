@@ -26,7 +26,8 @@ A branch cut before a CI fix must merge `main` in to pick it up.
 3. On the server, `activate.sh`:
    1. links `shared/.env`, `shared/storage/*` and `shared/uploads` into the release;
    2. dumps the database to `shared/backups/` (gzip, `chmod 600`);
-   3. `php vayu migrate` + `php vayu optimize` — if migrate fails, the old release keeps serving;
+   3. `php vayu migrate` + `php vayu admin:roles` (adds new starting roles such as Delivery; never
+      creates logins or changes edited roles) + `php vayu optimize` — if migrate fails, the old release keeps serving;
    4. switches the `current` symlink atomically;
    5. polls `HEALTHCHECK_URL` (`/up`, up to ~2 min) for `"status":"ok"` and the new release id —
       on failure it puts the previous release back (the **database is not rolled back**; restore

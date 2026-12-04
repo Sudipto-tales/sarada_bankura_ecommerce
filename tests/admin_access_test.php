@@ -60,6 +60,14 @@ return function (Assert $assert): void {
     // ---- roles + permissions ----
     $assert->equals('roles: 9 seeded', 9, Roles::sync());
     $assert->equals('roles: sync is idempotent', 0, Roles::sync());
+    DB::delete("DELETE FROM role_permissions WHERE role_id = (SELECT id FROM roles WHERE slug = 'delivery')");
+    DB::delete("DELETE FROM roles WHERE slug = 'delivery'");
+    $usersBefore = (int) DB::table('admin_users')->count();
+    ob_start();
+    $code = (new \App\Console\Commands\AdminRolesCommand($app))->handle([]);
+    ob_end_clean();
+    $assert->that('admin:roles: adds a missing role (deploy step), creates no login', $code === 0
+        && DB::selectOne("SELECT id FROM roles WHERE slug = 'delivery'") !== null && (int) DB::table('admin_users')->count() === $usersBefore);
     $slugs = array_column(Roles::all(), 'slug');
     $assert->that('roles: owner first, all 9 present', $slugs[0] === 'owner' && count($slugs) === 9);
     $perms = [];
