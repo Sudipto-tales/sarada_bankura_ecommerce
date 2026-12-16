@@ -158,7 +158,7 @@ Tile import gains optional `set_slug` and `set_part` columns; rows sharing a `se
    "Full set" button, which is just a shortcut that adds one of each.
    Example: Parts ₹1,450 + ₹1,450 + ₹1,450 = ₹4,350, set price ₹3,999 → 2 of each part = ₹702 off;
    2 + 2 + 1 = one complete set → ₹351 off.
-2. **The shop lists the parts**, each as its own card ("Sea Scenario · Part 2 — Fishes"), with a small
+2. *(Replaced 2026-12-16, see "One part in the shop".)* **The shop lists the parts**, each as its own card ("Sea Scenario · Part 2 — Fishes"), with a small
    "Part 2 of 3 · Full set ₹3,999" line. There is **no separate set card**, because the parts together
    are the set. `show_parts_in_shop` and the set card in `Store/Listing.php` are dropped from the plan.
 
@@ -185,7 +185,22 @@ Differences from the plan:
   of stock or can't be added (variants, enquiry-only, price on request).
 - **Not built:** the "where it sits" image with the other parts dimmed (part pages show the part's own photos,
   then the full scene); drag-to-reorder in the set form (up/down buttons instead); admin "create order" offering
-  sets; the product-card line "Part 2 of 3 · Full set ₹3,999".
+  sets.
 - **Import:** rows sharing `set_slug` are linked in sheet order; a new set is created as **draft**, named from the
   slug; re-uploads append parts and keep existing labels; a set rule failure is an import warning, not an error.
 - Tests: `tests/scenario_sets_test.php` covers every step.
+
+## One part in the shop (owner, 2026-12-16)
+
+Only **one part per set** is listed publicly. Staff pick it in the set form ("Show in shop"); with no
+choice it is the first part.
+
+- `product_sets.shown_product_id` (migration 000025), NULL = first part. Written by `SetService`; a chosen
+  part that leaves the set falls back to the first. Imports keep the current choice.
+- The other parts are left out of the shop, search, filters, categories, home, brands, related products, bag
+  suggestions and counts. The rule lives in `Store\ScenarioSet::hiddenParts()` / `notHiddenSql()`: any new
+  public product list must use it.
+- Hidden parts are still picked on the shown part's page, their direct links open, and the calculator lists them.
+- Searching a hidden part's name, label or SKU finds the shown part. Its card says "Part 1 of 3 · Full set ₹3,999".
+- Nothing is hidden unless the set is active **and** all its parts are listed (active or coming soon),
+  because otherwise the part picker is not shown and the hidden parts could not be reached.

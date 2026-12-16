@@ -202,6 +202,43 @@ return function (Assert $assert): void {
     $assert->that('import: re-upload adds parts to the existing set and keeps labels', array_column(Sets::parts((int) $lake['id']), 'part_label') === ['Shore', 'Water', 'Sky']
         && $res['sets'][0]['action'] === 'updated');
 
+    // One part in the shop: the first by default, or the chosen one.
+    $L = \App\Services\Store\Listing::class;
+    $C = \App\Services\Store\Catalog::class;
+    $base = ['name' => 'Sea Scenario', 'status' => 'active', 'set_price' => '3999'];
+    $seaParts = [$p1, $p2, $p3];
+    $ids = static fn(array $q = []): array => $L::run($L::fromQuery($q))['ids'];
+    $inShop = static fn(): array => array_values(array_intersect($seaParts, $ids()));
+    Sets::save($sid, ['status' => 'draft'] + $base, $three);
+    $all = $C::listedCount();
+    $assert->that('shown part: a draft set hides nothing', $inShop() === $seaParts);
+    Sets::save($sid, $base, $three);
+    $assert->that('shown part: default is the first, the others leave shop and counts', $inShop() === [$p1] && $C::listedCount() === $all - 2);
+    $assert->that('shown part: searching a hidden part or its SKU finds the shown one', $ids(['q' => 'fishes']) === [$p1] && $ids(['q' => 'MS-SC-SEA-3']) === [$p1]);
+    $homeIds = array_column($C::home()['cards'], 'id');
+    $assert->that('shown part: home lists only the shown part', array_values(array_intersect($seaParts, $homeIds)) === [$p1]);
+    Sets::save($sid, ['shown_product_id' => (string) $p2] + $base, $three);
+    $assert->that('shown part: the admin choice wins', $inShop() === [$p2] && Sets::forProduct($p2)['is_shown'] && !Sets::forProduct($p1)['is_shown']);
+    $card = $C::cards([$p2])[0];
+    $assert->that('shown part: card line', $card['set'] === ['no' => 2, 'count' => 3, 'price' => 3999.0]
+        && str_contains((string) store_card($card), 'Part 2 of 3 · Full set ₹3,999') && $C::cards([$other])[0]['set'] === null);
+    $html = $page('sea-scenario-part-1');
+    $assert->that('shown part: a hidden part page opens with the picker', str_contains($html, 'Scenario set · 3 parts') && str_contains($html, 'Add Part 1 to bag'));
+    Sets::save($sid, $base, array_reverse($three));
+    $assert->that('shown part: kept when a save does not mention it (import)', $inShop() === [$p2]);
+    DB::table('products')->where('id', $p3)->update(['status' => 'draft']);
+    $L::forget();
+    $assert->that('shown part: an unlisted part breaks the set, so nothing is hidden', $inShop() === [$p1, $p2]);
+    DB::table('products')->where('id', $p3)->update(['status' => 'active']);
+    Sets::save($sid, ['shown_product_id' => $p2, 'set_price' => ''] + $base, [$three[0], $three[2]]);
+    $assert->that('shown part: removed from the set → back to the first', Sets::find($sid)['shown_product_id'] === null && $inShop() === [$p1, $p2]);
+    Sets::save($sid, ['shown_product_id' => $p3] + $base, $three);
+    $html = (string) (new SetController())->edit((string) $sid)->getContent();
+    $assert->that('shown part: admin form and list', str_contains($html, 'name="shown_product_id" id="shownPart" value="' . $p3 . '"')
+        && str_contains((string) (new SetController())->index()->getContent(), 'Shown in shop: Part 3'));
+    $html = (string) (new \App\Controllers\Admin\ProductController())->edit($req, (string) $p1)->getContent();
+    $assert->that('shown part: product form says hidden', str_contains($html, 'Hidden in shop lists'));
+
     Sets::delete($sid);
     $assert->that('delete: set and items gone, products stay', Sets::find($sid) === null && Sets::forProduct($p1) === null
         && DB::table('products')->where('id', $p1)->exists());

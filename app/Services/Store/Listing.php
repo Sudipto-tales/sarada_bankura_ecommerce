@@ -467,6 +467,19 @@ final class Listing
             }
         }
 
+        // Scenario sets: only the shown part is listed; searching for a hidden part finds the shown one.
+        foreach (ScenarioSet::hiddenParts() as $pid => $shown) {
+            if (isset($rows[$pid], $rows[$shown])) {
+                array_push($rows[$shown]['text'], ...$rows[$pid]['text']);
+                unset($rows[$pid]);
+            }
+        }
+        foreach (ScenarioSet::searchText() as $pid => $text) {
+            if (isset($rows[$pid])) {
+                $rows[$pid]['text'][] = $text;
+            }
+        }
+
         foreach ($rows as &$row) {
             $row['cats'] = array_values(array_unique($row['cats']));
             $row['tags'] = array_values(array_unique($row['tags']));

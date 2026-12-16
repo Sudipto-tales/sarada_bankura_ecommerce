@@ -150,7 +150,7 @@ class CartController
     private static function reco(array $exclude): array
     {
         $ids = array_map('intval', array_column(\Vayu\Database\DB::select(
-            "SELECT id FROM products WHERE status = 'active' AND is_enquiry_only = 0 AND show_price = 1 ORDER BY is_featured DESC, is_bestseller DESC, id DESC LIMIT 30"
+            "SELECT id FROM products WHERE status = 'active' AND is_enquiry_only = 0 AND show_price = 1" . \App\Services\Store\ScenarioSet::notHiddenSql('id') . ' ORDER BY is_featured DESC, is_bestseller DESC, id DESC LIMIT 30'
         ), 'id'));
         $cards = array_filter(Catalog::cards(array_values(array_diff($ids, $exclude))), fn ($c) => $c['buyable']);
 

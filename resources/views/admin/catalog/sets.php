@@ -51,7 +51,7 @@ include __DIR__ . '/../partials/header.php';
             <?php if ($r['cover']): ?><img src="<?= e(base_url((string) $r['cover'])) ?>" alt="" style="width:44px;height:44px;border-radius:10px;object-fit:cover"><?php else: ?><span class="tagicon"><i data-lucide="layout-panel-left"></i></span><?php endif; ?>
             <span><a href="<?= route('admin.sets.edit', ['id' => $r['id']]) ?>"><b><?= e((string) $r['name']) ?></b></a><small class="block muted text-xs"><?= e((string) $r['slug']) ?></small></span>
           </span></td>
-          <td><?= $n ?> part<?= $n === 1 ? '' : 's' ?><small class="block muted text-xs" style="max-width:240px"><?= e(implode(' · ', array_map(static fn($p) => (string) $p['sku'], $r['parts']))) ?></small></td>
+          <td><?= $n ?> part<?= $n === 1 ? '' : 's' ?><small class="block muted text-xs" style="max-width:240px"><?= e(implode(' · ', array_map(static fn($p) => (string) $p['sku'], $r['parts']))) ?></small><?php foreach ($r['parts'] as $i => $p): if ((int) $p['product_id'] === $r['shown']): ?><small class="block text-xs">Shown in shop: Part <?= $i + 1 ?><?= $p['part_label'] ? ' — ' . e((string) $p['part_label']) : '' ?></small><?php endif; endforeach; ?></td>
           <td><?= $money($r['total']) ?></td>
           <td><?php if ($r['set_price'] !== null): ?><b><?= $money($r['set_price']) ?></b><small class="block muted text-xs">saves <?= $money($saving) ?></small><?php else: ?><span class="muted">No set price</span><?php endif; ?></td>
           <td><?php if ($r['out']): ?><span class="status-dot warn"><?= e(implode(', ', $r['out'])) ?></span><?php else: ?><span class="status-dot ok">All parts in stock</span><?php endif; ?></td>

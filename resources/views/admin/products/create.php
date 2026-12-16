@@ -159,7 +159,7 @@ include __DIR__ . '/../partials/header.php';
         <?php if ($setInfo): ?>
         <div class="subbox" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
           <div><b class="text-sm"><i data-lucide="layout-panel-left" style="width:15px;vertical-align:-2px"></i> Scenario set</b>
-            <p class="text-xs muted mt-1">Part <?= (int) $setInfo['part_no'] ?> of <?= (int) $setInfo['part_count'] ?> · <?= e((string) $setInfo['set_name']) ?> — sets are edited on their own screen.</p></div>
+            <p class="text-xs muted mt-1">Part <?= (int) $setInfo['part_no'] ?> of <?= (int) $setInfo['part_count'] ?> · <?= e((string) $setInfo['set_name']) ?> · <?php if ($setInfo['status'] !== 'active'): ?>set is not active<?php elseif ($setInfo['is_shown']): ?><b>Shown in shop</b><?php else: ?><b>Hidden in shop lists</b>, picked on the shown part's page<?php endif; ?> — sets are edited on their own screen.</p></div>
           <a class="btn ghost" style="padding:6px 10px" href="<?= route('admin.sets.edit', ['id' => $setInfo['set_id']]) ?>"><i data-lucide="external-link" style="width:14px"></i>Open set</a>
         </div>
         <?php endif; ?>

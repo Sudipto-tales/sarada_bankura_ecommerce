@@ -418,18 +418,19 @@ final class ProductPage
                 }
             }
         };
+        $notHidden = ScenarioSet::notHiddenSql('p.id');
         $order = ' ORDER BY CASE p.status WHEN \'active\' THEN 0 ELSE 1 END, p.is_featured DESC, p.is_bestseller DESC, p.id DESC LIMIT ' . (self::RELATED + 1);
         foreach (array_filter([$primary['id'] ?? null, $parent['id'] ?? null]) as $cid) {
             $take(DB::select('SELECT DISTINCT p.id, p.status, p.is_featured, p.is_bestseller FROM products p JOIN product_category_map m ON m.product_id = p.id
                               JOIN product_categories c ON c.id = m.category_id
-                              WHERE (c.id = ? OR c.parent_id = ?) AND p.status IN ' . Catalog::LISTED . $order, [$cid, $cid]));
+                              WHERE (c.id = ? OR c.parent_id = ?) AND p.status IN ' . Catalog::LISTED . $notHidden . $order, [$cid, $cid]));
         }
         if (count($ids) < self::RELATED) {
             $take(DB::select("SELECT p.id, p.status, p.is_featured, p.is_bestseller, COUNT(*) AS shared FROM product_tags mine
                               JOIN tags t ON t.id = mine.tag_id AND t.purpose = 'discovery' AND t.status = 'active'
                               JOIN product_tags other ON other.tag_id = mine.tag_id
                               JOIN products p ON p.id = other.product_id
-                              WHERE mine.product_id = ? AND p.status IN " . Catalog::LISTED . '
+                              WHERE mine.product_id = ? AND p.status IN " . Catalog::LISTED . $notHidden . '
                               GROUP BY p.id, p.status, p.is_featured, p.is_bestseller
                               ORDER BY shared DESC, p.is_featured DESC, p.id DESC LIMIT ' . (self::RELATED + 1), [$id]));
         }

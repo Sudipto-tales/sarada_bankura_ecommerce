@@ -58,6 +58,91 @@ final class ScenarioSet
     }
 
     /**
+     * Active sets whose parts are all listed (the same rule as forProduct: otherwise the part picker
+     * is not shown, so no part may be hidden).
+     *
+     * @return list<array{name:string, set_price:?float, shown:int, parts:list<int>, labels:list<string>}>
+     */
+    private static function live(): array
+    {
+        $sets = [];
+        foreach (DB::select("SELECT s.id, s.name, s.set_price, s.shown_product_id, i.product_id, i.part_label,
+                                    CASE WHEN p.status IN " . Catalog::LISTED . " THEN 1 ELSE 0 END AS listed
+                             FROM product_sets s JOIN product_set_items i ON i.set_id = s.id LEFT JOIN products p ON p.id = i.product_id
+                             WHERE s.status = 'active' ORDER BY s.id, i.sort, i.id") as $r) {
+            $sets[(int) $r['id']][] = $r;
+        }
+        $out = [];
+        foreach ($sets as $rows) {
+            if (in_array(0, array_map(static fn($r) => (int) $r['listed'], $rows), true)) {
+                continue;
+            }
+            $ids = array_map(static fn($r) => (int) $r['product_id'], $rows);
+            $out[] = [
+                'name' => (string) $rows[0]['name'],
+                'set_price' => $rows[0]['set_price'] !== null ? (float) $rows[0]['set_price'] : null,
+                'shown' => SetService::shownPart($rows[0]['shown_product_id'], $ids),
+                'parts' => $ids,
+                'labels' => array_map(static fn($r) => (string) ($r['part_label'] ?? ''), $rows),
+            ];
+        }
+
+        return $out;
+    }
+
+    /**
+     * Parts kept out of shop lists, search and counts: one part per set is shown, the others are
+     * picked on its page. Their own pages still open.
+     *
+     * @return array<int,int> hidden product id => the shown part's product id
+     */
+    public static function hiddenParts(): array
+    {
+        $out = [];
+        foreach (self::live() as $s) {
+            foreach ($s['parts'] as $pid) {
+                if ($pid !== $s['shown']) {
+                    $out[$pid] = $s['shown'];
+                }
+            }
+        }
+
+        return $out;
+    }
+
+    /** SQL that drops hidden parts, e.g. " AND p.id NOT IN (2,3)"; empty when there are none. */
+    public static function notHiddenSql(string $column): string
+    {
+        $ids = array_keys(self::hiddenParts());
+
+        return $ids === [] ? '' : ' AND ' . $column . ' NOT IN (' . implode(',', $ids) . ')';
+    }
+
+    /** Set name and part labels, so a search for any part finds the shown one. @return array<int,string> shown product id => text */
+    public static function searchText(): array
+    {
+        $out = [];
+        foreach (self::live() as $s) {
+            $out[$s['shown']] = $s['name'] . ' ' . implode(' ', $s['labels']);
+        }
+
+        return $out;
+    }
+
+    /** Card line "Part 1 of 3 · Full set ₹3,999". @return array<int,array{no:int,count:int,price:?float}> by product id */
+    public static function cardLines(): array
+    {
+        $out = [];
+        foreach (self::live() as $s) {
+            foreach ($s['parts'] as $i => $pid) {
+                $out[$pid] = ['no' => $i + 1, 'count' => count($s['parts']), 'price' => $s['set_price']];
+            }
+        }
+
+        return $out;
+    }
+
+    /**
      * Gallery for a part page or full-set mode.
      * Part → its own shots, then the full scene. Full set → full scene, each part's design, the scene on a wall.
      *

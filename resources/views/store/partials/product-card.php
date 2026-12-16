@@ -30,6 +30,7 @@ $sub = $c['specs'] !== [] ? implode(' · ', $c['specs']) : $c['stone_type'];
     </div>
     <h3 class="font-display text-[19px] sm:text-[20px] leading-tight mt-0.5"><a href="<?= e($url) ?>" class="hover:text-teal"><?= e($c['name']) ?></a></h3>
     <?php if ($sub !== ''): ?><p class="text-[12.5px] text-ink-500 mt-1 truncate"><?= e($sub) ?></p><?php endif; ?>
+    <?php if (!empty($c['set'])): ?><p class="text-[12px] mt-1.5 text-teal">Part <?= (int) $c['set']['no'] ?> of <?= (int) $c['set']['count'] ?> · <?= $c['set']['price'] !== null && $c['show_price'] ? 'Full set ' . e(store_inr($c['set']['price'])) : 'See all parts' ?></p><?php endif; ?>
     <?php if ($c['reviews'] > 0): ?>
     <p class="text-[12px] mt-1.5"><span class="text-gold">★</span> <b><?= e(number_format($c['rating'], 1)) ?></b> <span class="text-ink-400">(<?= (int) $c['reviews'] ?>)</span><?php if ($c['need']): ?> <span class="text-ink-300 mx-1">·</span><span class="text-teal"><?= e($c['need']) ?></span><?php endif; ?></p>
     <?php elseif ($c['need']): ?>

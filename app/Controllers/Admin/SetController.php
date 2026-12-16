@@ -35,7 +35,8 @@ class SetController
                     $out[] = 'Part ' . ($i + 1) . ' out';
                 }
             }
-            $rows[] = $s + ['parts' => $parts, 'total' => $total, 'out' => $out];
+            $shown = Sets::shownPart($s['shown_product_id'], array_map(static fn($p) => (int) $p['product_id'], $parts));
+            $rows[] = $s + ['shown' => $shown, 'parts' => $parts, 'total' => $total, 'out' => $out];
             $count['all']++;
             $count[$s['status']] = ($count[$s['status']] ?? 0) + 1;
             if ($out && $s['status'] === 'active') {
@@ -99,7 +100,7 @@ class SetController
             $parts[] = ['product_id' => (int) $pid, 'part_label' => $labels[$i] ?? null, 'position' => $positions[$i] ?? null];
         }
         $data = [];
-        foreach (['name', 'slug', 'status', 'description', 'set_price', 'meta_title', 'meta_description'] as $k) {
+        foreach (['name', 'slug', 'status', 'description', 'set_price', 'shown_product_id', 'meta_title', 'meta_description'] as $k) {
             $data[$k] = $request->input($k);
         }
         try {
