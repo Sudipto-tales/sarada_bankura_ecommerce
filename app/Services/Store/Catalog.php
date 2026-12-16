@@ -15,7 +15,8 @@ use Vayu\Database\DB;
  *
  * Visibility rule used everywhere: listed = status IN ('active','coming_soon'). The price is shown
  * only when show_price = 1 and is_enquiry_only = 0. Stock never blocks (owner default: an empty
- * shelf shows "Made to order").
+ * shelf shows "Made to order"). Of a scenario set only one part is in lists and counts
+ * (ScenarioSet::hiddenParts); product pages, bag and orders are not affected.
  */
 final class Catalog
 {
@@ -46,7 +47,7 @@ final class Catalog
         $spaces = array_values(array_filter($tree, fn ($c) => $c['children'] !== []));
         $origins = array_values(array_filter($tree, fn ($c) => $c['children'] === []));
 
-        $featuredId = DB::select('SELECT id FROM products WHERE status = ? AND is_featured = 1 ORDER BY id DESC LIMIT 1', ['active']);
+        $featuredId = DB::select('SELECT id FROM products WHERE status = ? AND is_featured = 1' . ScenarioSet::notHiddenSql('id') . ' ORDER BY id DESC LIMIT 1', ['active']);
         $featured = $featuredId ? (self::cards([(int) $featuredId[0]['id']])[0] ?? null) : null;
 
         return [
@@ -69,16 +70,17 @@ final class Catalog
         $rows = DB::select('SELECT id, parent_id, name, slug, description, is_featured, sort FROM product_categories
                             WHERE is_visible = 1 ORDER BY sort, name');
 
+        $notHidden = ScenarioSet::notHiddenSql('p.id');
         $own = [];
         foreach (DB::select('SELECT m.category_id, COUNT(DISTINCT m.product_id) AS n FROM product_category_map m
-                             JOIN products p ON p.id = m.product_id WHERE p.status IN ' . self::LISTED . '
+                             JOIN products p ON p.id = m.product_id WHERE p.status IN ' . self::LISTED . $notHidden . '
                              GROUP BY m.category_id') as $r) {
             $own[(int) $r['category_id']] = (int) $r['n'];
         }
         $top = [];
         foreach (DB::select('SELECT COALESCE(c.parent_id, c.id) AS top_id, COUNT(DISTINCT m.product_id) AS n
                              FROM product_category_map m JOIN product_categories c ON c.id = m.category_id
-                             JOIN products p ON p.id = m.product_id WHERE p.status IN ' . self::LISTED . '
+                             JOIN products p ON p.id = m.product_id WHERE p.status IN ' . self::LISTED . $notHidden . '
                              GROUP BY COALESCE(c.parent_id, c.id)') as $r) {
             $top[(int) $r['top_id']] = (int) $r['n'];
         }
@@ -142,7 +144,7 @@ final class Catalog
                                 FROM product_categories c
                                 JOIN product_categories cc ON (cc.id = c.id OR cc.parent_id = c.id)
                                 JOIN product_category_map pm ON pm.category_id = cc.id
-                                JOIN products p ON p.id = pm.product_id AND p.status IN " . self::LISTED . "
+                                JOIN products p ON p.id = pm.product_id AND p.status IN " . self::LISTED . ScenarioSet::notHiddenSql('p.id') . "
                                 JOIN media_links l ON l.owner_type = 'product' AND l.owner_id = p.id AND l.role IN ('room','cover')
                                 JOIN media m ON m.id = l.media_id AND m.kind = 'image' AND m.disk = 'public'
                                 WHERE c.id IN ($in)
@@ -160,7 +162,7 @@ final class Catalog
     {
         $rows = DB::select("SELECT t.id, t.name, t.slug, t.description, t.icon,
                                    (SELECT COUNT(DISTINCT pt.product_id) FROM product_tags pt JOIN products p ON p.id = pt.product_id
-                                     WHERE pt.tag_id = t.id AND p.status IN " . self::LISTED . ") AS n
+                                     WHERE pt.tag_id = t.id AND p.status IN " . self::LISTED . ScenarioSet::notHiddenSql('p.id') . ") AS n
                             FROM tags t WHERE t.purpose = 'discovery' AND t.status = 'active' ORDER BY t.name");
 
         return array_map(fn ($r) => [
@@ -174,7 +176,7 @@ final class Catalog
 
     public static function listedCount(): int
     {
-        return (int) (DB::select('SELECT COUNT(*) AS n FROM products WHERE status IN ' . self::LISTED)[0]['n'] ?? 0);
+        return (int) (DB::select('SELECT COUNT(*) AS n FROM products WHERE status IN ' . self::LISTED . ScenarioSet::notHiddenSql('id'))[0]['n'] ?? 0);
     }
 
     /* ================================================================ cards */
@@ -259,10 +261,11 @@ final class Catalog
         }
 
         $images = self::productImages($ids);
+        $sets = ScenarioSet::cardLines();
 
         $out = [];
         foreach ($ids as $id) {
-            $out[] = self::card(
+            $out[] = ['set' => $sets[$id] ?? null] + self::card(
                 $products[$id],
                 $pricing[$id] ?? null,
                 $variants[$id] ?? [],
@@ -443,7 +446,7 @@ final class Catalog
         $chrome = self::chrome();
 
         $ids = array_map(fn ($r) => (int) $r['id'], DB::select(
-            'SELECT id FROM products WHERE status IN ' . self::LISTED . '
+            'SELECT id FROM products WHERE status IN ' . self::LISTED . ScenarioSet::notHiddenSql('id') . '
              ORDER BY CASE status WHEN \'active\' THEN 0 ELSE 1 END, is_featured DESC, is_bestseller DESC, id DESC LIMIT 24'
         ));
         $cards = self::cards($ids);
@@ -541,7 +544,7 @@ final class Catalog
         $byCat = [];
         foreach (DB::select('SELECT m.category_id, c.parent_id, m.product_id FROM product_category_map m
                              JOIN product_categories c ON c.id = m.category_id
-                             JOIN products p ON p.id = m.product_id WHERE p.status IN ' . self::LISTED) as $r) {
+                             JOIN products p ON p.id = m.product_id WHERE p.status IN ' . self::LISTED . ScenarioSet::notHiddenSql('p.id')) as $r) {
             $byCat[(int) $r['category_id']][(int) $r['product_id']] = true;
             if ($r['parent_id'] !== null) {
                 $byCat[(int) $r['parent_id']][(int) $r['product_id']] = true;
@@ -550,7 +553,7 @@ final class Catalog
         $byColour = [];
         foreach (DB::select("SELECT pav.value, pav.product_id FROM product_attribute_values pav JOIN attributes a ON a.id = pav.attribute_id
                              JOIN products p ON p.id = pav.product_id
-                             WHERE a.code = 'colour' AND p.status IN " . self::LISTED) as $r) {
+                             WHERE a.code = 'colour' AND p.status IN " . self::LISTED . ScenarioSet::notHiddenSql('p.id')) as $r) {
             foreach (array_map('trim', explode(',', (string) $r['value'])) as $label) {
                 if ($label !== '') {
                     $byColour[$label][(int) $r['product_id']] = true;
@@ -650,7 +653,7 @@ final class Catalog
     public static function brands(?int $limit = null, int $productsEach = 0): array
     {
         $rows = DB::select("SELECT b.id, b.name, b.slug, b.tier, b.country, b.brand_type, b.description, b.is_featured,
-                                   (SELECT COUNT(*) FROM products p WHERE p.brand_id = b.id AND p.status IN " . self::LISTED . ") AS n
+                                   (SELECT COUNT(*) FROM products p WHERE p.brand_id = b.id AND p.status IN " . self::LISTED . ScenarioSet::notHiddenSql('p.id') . ") AS n
                             FROM brands b WHERE b.status = 'active'
                             ORDER BY b.is_featured DESC, CASE b.tier WHEN 'signature' THEN 0 WHEN 'core' THEN 1 ELSE 2 END, b.name"
             . ($limit ? ' LIMIT ' . (int) $limit : ''));
@@ -668,10 +671,11 @@ final class Catalog
         }
 
         $productIds = [];
+        $notHidden = ScenarioSet::notHiddenSql('id');
         foreach ($ids as $bid) {
             $take = max($productsEach, 1);
             $productIds[$bid] = array_map(fn ($r) => (int) $r['id'], DB::select(
-                'SELECT id FROM products WHERE brand_id = ? AND status IN ' . self::LISTED . ' ORDER BY is_featured DESC, is_bestseller DESC, id DESC LIMIT ' . $take,
+                'SELECT id FROM products WHERE brand_id = ? AND status IN ' . self::LISTED . $notHidden . ' ORDER BY is_featured DESC, is_bestseller DESC, id DESC LIMIT ' . $take,
                 [$bid]
             ));
         }

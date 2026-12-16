@@ -49,13 +49,15 @@ include __DIR__ . '/../partials/header.php';
 
   <div class="card">
     <div class="card-h"><div><div class="eyebrow">2 · Parts</div><h3>The boxes that make the picture</h3><p class="text-xs muted mt-1"><?= SetService::MIN_PARTS ?>–<?= SetService::MAX_PARTS ?> parts, in order from the first box to the last. A product can be in one set only.</p></div><span class="text-xs muted" id="partCount"></span></div>
+    <p class="text-xs muted" style="margin-bottom:10px">Only one part is listed in the shop: the first one, unless you pick another. Customers choose the other parts on its page. Applies while the set and all its parts are active.</p>
+    <input type="hidden" name="shown_product_id" id="shownPart" value="<?= $v('shown_product_id') ?>">
     <div class="field" style="position:relative">
       <label class="search-in"><i data-lucide="search"></i><input id="partSearch" placeholder="Search products by name or SKU to add a part…" autocomplete="off" data-url="<?= e(route('admin.orders.lookup.products')) ?>"></label>
       <div id="partHits" class="card hidden" style="position:absolute;z-index:20;left:0;right:0;top:100%;padding:6px;max-height:320px;overflow:auto"></div>
     </div>
     <div class="tablewrap" style="margin-top:12px">
       <table class="data" id="partTable">
-        <thead><tr><th>#</th><th>Product</th><th>Part label</th><th>Position</th><th>Price</th><th></th></tr></thead>
+        <thead><tr><th>#</th><th>Product</th><th>Show in shop</th><th>Part label</th><th>Position</th><th>Price</th><th></th></tr></thead>
         <tbody></tbody>
       </table>
     </div>
@@ -99,15 +101,18 @@ $scripts = <<<'JS'
   var body=document.querySelector('#partTable tbody'),search=document.getElementById('partSearch'),hits=document.getElementById('partHits');
   var esc=function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});};
   var inr=function(n){return '₹'+Number(n||0).toLocaleString('en-IN',{maximumFractionDigits:2});};
+  var shownIn=document.getElementById('shownPart');
+  function shownId(){var c=+shownIn.value;return parts.some(function(p){return p.id===c;})?c:(parts[0]||{}).id;}
   function render(){
     body.innerHTML=parts.length?parts.map(function(p,i){
       var opts='<option value="">—</option>'+Object.keys(POS).map(function(k){return '<option value="'+k+'"'+(p.position===k?' selected':'')+'>'+esc(POS[k])+'</option>';}).join('');
       return '<tr><td>'+(i+1)+'</td><td><input type="hidden" name="part_id[]" value="'+p.id+'"><b>'+esc(p.name)+'</b><small class="block muted text-xs">'+esc(p.sku)+(p.out?' · <span style="color:#b3483a">out of stock</span>':'')+'</small></td>'
+        +'<td><label class="checkline"><input type="radio" name="shown_pick" value="'+p.id+'"'+(p.id===shownId()?' checked':'')+'> '+(p.id===shownId()?'Shown':'Hidden')+'</label></td>'
         +'<td><input name="part_label[]" maxlength="80" value="'+esc(p.label)+'" placeholder="e.g. Fishes" data-i="'+i+'" data-k="label"></td>'
         +'<td><select name="part_position[]" data-i="'+i+'" data-k="position">'+opts+'</select></td>'
         +'<td>'+(p.price==null?'<span class="muted">no price</span>':inr(p.price))+'</td>'
         +'<td><span class="row-actions"><button type="button" class="iconbtn" title="Move up" data-mv="'+i+'" data-d="-1"><i data-lucide="arrow-up"></i></button><button type="button" class="iconbtn" title="Move down" data-mv="'+i+'" data-d="1"><i data-lucide="arrow-down"></i></button><button type="button" class="iconbtn danger" title="Remove" data-rm="'+i+'"><i data-lucide="x"></i></button></span></td></tr>';
-    }).join(''):'<tr><td colspan="6" class="muted" style="text-align:center;padding:24px">No parts yet — search above to add the first box.</td></tr>';
+    }).join(''):'<tr><td colspan="7" class="muted" style="text-align:center;padding:24px">No parts yet — search above to add the first box.</td></tr>';
     document.getElementById('partCount').textContent=parts.length+' of '+MAX+' parts';
     if(window.lucide)lucide.createIcons();
     totals();
@@ -120,7 +125,7 @@ $scripts = <<<'JS'
     else{out.textContent='Full set saves '+inr(t-sp)+' ('+(t?Math.round((t-sp)/t*100):0)+'%).';out.style.color='#267a55';}
   }
   body.addEventListener('input',function(e){var d=e.target.dataset;if(d.k)parts[+d.i][d.k]=e.target.value;});
-  body.addEventListener('change',function(e){var d=e.target.dataset;if(d.k)parts[+d.i][d.k]=e.target.value;});
+  body.addEventListener('change',function(e){if(e.target.name==='shown_pick'){shownIn.value=e.target.value;render();return;}var d=e.target.dataset;if(d.k)parts[+d.i][d.k]=e.target.value;});
   body.addEventListener('click',function(e){
     var b=e.target.closest('button');if(!b)return;
     if(b.dataset.rm!=null){parts.splice(+b.dataset.rm,1);render();}

@@ -4,6 +4,8 @@ namespace App\Services\Catalog;
 
 use App\Controllers\Admin\CatalogController;
 use App\Services\Media\MediaService;
+use App\Services\Store\Catalog as StoreCatalog;
+use App\Services\Store\Listing;
 use Vayu\Database\DB;
 
 /**
@@ -20,7 +22,7 @@ class SetService
     /**
      * Create (id = null) or update a set with its parts.
      *
-     * @param array{name?:string,slug?:string,status?:string,description?:?string,set_price?:mixed,meta_title?:?string,meta_description?:?string} $data
+     * @param array{name?:string,slug?:string,status?:string,description?:?string,set_price?:mixed,shown_product_id?:mixed,meta_title?:?string,meta_description?:?string} $data
      * @param list<array{product_id:int|string,part_label?:?string,position?:?string}> $parts in display order
      * @return int set id
      */
@@ -83,6 +85,11 @@ class SetService
             }
         }
 
+        // The part shown in the shop. Not sent = keep the current choice; not a part (any more) = first part.
+        $shown = (int) (array_key_exists('shown_product_id', $data)
+            ? $data['shown_product_id']
+            : ($id !== null ? self::find($id)['shown_product_id'] ?? 0 : 0));
+
         $status = (string) ($data['status'] ?? 'draft');
         $row = [
             'name' => mb_substr($name, 0, 150),
@@ -90,12 +97,13 @@ class SetService
             'status' => isset(self::STATUSES[$status]) ? $status : 'draft',
             'description' => trim((string) ($data['description'] ?? '')) ?: null,
             'set_price' => $price,
+            'shown_product_id' => isset($clean[$shown]) ? $shown : null,
             'meta_title' => mb_substr(trim((string) ($data['meta_title'] ?? '')), 0, 160) ?: null,
             'meta_description' => mb_substr(trim((string) ($data['meta_description'] ?? '')), 0, 300) ?: null,
         ];
         $now = date('Y-m-d H:i:s');
 
-        return DB::transaction(static function () use ($id, $row, $clean, $now): int {
+        $saved = DB::transaction(static function () use ($id, $row, $clean, $now): int {
             if ($id === null) {
                 $id = (int) DB::table('product_sets')->insertGetId($row + ['created_at' => $now, 'updated_at' => $now]);
             } else {
@@ -109,6 +117,9 @@ class SetService
 
             return $id;
         });
+        self::forgetStoreCaches();
+
+        return $saved;
     }
 
     public static function delete(int $id): void
@@ -118,6 +129,19 @@ class SetService
             DB::table('product_sets')->where('id', $id)->delete();
         });
         MediaService::detachAll('set', $id);
+        self::forgetStoreCaches();
+    }
+
+    /** Which part the shop lists: the chosen one, else the first. @param list<int> $partIds in display order */
+    public static function shownPart(mixed $chosen, array $partIds): int
+    {
+        return in_array((int) $chosen, $partIds, true) ? (int) $chosen : (int) ($partIds[0] ?? 0);
+    }
+
+    private static function forgetStoreCaches(): void
+    {
+        StoreCatalog::forgetChrome();
+        Listing::forget();
     }
 
     /** @return array<string,mixed>|null */
@@ -142,10 +166,10 @@ class SetService
             WHERE i.set_id = ? ORDER BY i.sort, i.id", [$setId]));
     }
 
-    /** The set a product belongs to, with its place: {set_id, set_name, slug, status, set_price, part_no, part_count}. */
+    /** The set a product belongs to, with its place: {set_id, set_name, slug, status, set_price, part_no, part_count, is_shown}. */
     public static function forProduct(int $productId): ?array
     {
-        $r = DB::selectOne('SELECT s.id AS set_id, s.name AS set_name, s.slug, s.status, s.set_price, i.sort, i.id AS item_id
+        $r = DB::selectOne('SELECT s.id AS set_id, s.name AS set_name, s.slug, s.status, s.set_price, s.shown_product_id, i.sort, i.id AS item_id
             FROM product_set_items i JOIN product_sets s ON s.id = i.set_id WHERE i.product_id = ?', [$productId]);
         if (!$r) {
             return null;
@@ -153,6 +177,7 @@ class SetService
         $ids = array_map(static fn($x) => (int) $x['product_id'], DB::select('SELECT product_id FROM product_set_items WHERE set_id = ? ORDER BY sort, id', [(int) $r['set_id']]));
         $r['part_no'] = (int) array_search($productId, $ids, true) + 1;
         $r['part_count'] = count($ids);
+        $r['is_shown'] = self::shownPart($r['shown_product_id'], $ids) === $productId;
 
         return $r;
     }

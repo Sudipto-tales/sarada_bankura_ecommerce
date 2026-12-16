@@ -86,6 +86,7 @@ Only the listed class may write these tables or columns. Controllers never updat
 | 000019 | Android app push devices (`app_devices`) |
 | 000020 | Customer in-app notifications (`customer_notifications`) |
 | 000021 | Scenario sets (`product_sets`, `product_set_items`, `cart_items.set_id`, `order_items.set_id / set_name`) |
+| 000025 | `product_sets.shown_product_id` (the one scenario-set part listed in the shop) |
 
 (000015 was reserved for returns and never used.)
 
