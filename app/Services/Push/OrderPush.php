@@ -33,6 +33,15 @@ final class OrderPush
         ]);
     }
 
+    /** After an EMI request is placed (Checkout::requestEmi): no money yet. */
+    public static function emiRequested(int $orderId): int
+    {
+        return self::forOrder($orderId, static fn(array $o): array => [
+            'EMI request for order ' . $o['order_number'],
+            'Thank you! We’ll call you to arrange the EMI. Nothing to pay until it is approved.',
+        ]);
+    }
+
     /** After Ledger::verify() / Ledger::record(). */
     public static function paymentReceived(int $paymentId): int
     {

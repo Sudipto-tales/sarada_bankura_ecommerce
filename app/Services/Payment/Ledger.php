@@ -145,8 +145,8 @@ final class Ledger
             $err += $e->errors();
         }
         $reference = blank_to_null(mb_substr(trim((string) ($in['reference'] ?? '')), 0, 80));
-        if (in_array($method, ['cheque', 'bank_transfer'], true) && $reference === null) {
-            $err['reference'][] = $method === 'cheque' ? 'Enter the cheque number.' : 'Enter the UTR / transfer reference.';
+        if (in_array($method, ['cheque', 'bank_transfer', 'emi'], true) && $reference === null) {
+            $err['reference'][] = $method === 'cheque' ? 'Enter the cheque number.' : ($method === 'emi' ? 'Enter the loan reference from the finance company.' : 'Enter the UTR / transfer reference.');
         }
         if ($err) {
             throw new ValidationException($err);

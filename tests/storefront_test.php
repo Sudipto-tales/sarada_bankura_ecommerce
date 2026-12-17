@@ -161,6 +161,7 @@ return function (Assert $assert): void {
     DB::table('products')->where('id', $plain)->update(['name' => '<b>x</b> Marble']);
     $html = View::html('store.home', ['home' => Catalog::home()], []);
     $assert->that('view: product names escaped', str_contains($html, '&lt;b&gt;x&lt;/b&gt; Marble') && !str_contains($html, '<b>x</b> Marble'));
+    DB::table('payment_accounts')->insert(['type' => 'upi', 'name' => 'UPI', 'upi_id' => 'shop@sbi', 'payee_name' => 'Shop', 'is_active' => 1, 'is_default_upi' => 1]);
     $assert->that('view: brands + policy render', str_contains(View::html('store.brands', ['brands' => $brands, 'tier' => 'all', 'tierCounts' => ['signature' => 1]], []), 'Studio')
         && str_contains(View::html('store.policy', ['advance' => 20, 'gst' => 18.0, 'taxIncluded' => false, 'windowMinutes' => 6, 'otpDays' => 7], []), '20% advance'));
 

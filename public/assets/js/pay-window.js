@@ -43,6 +43,10 @@
   function open() {
     root.hidden = false;
     document.body.style.overflow = 'hidden';
+    var lt = $('[data-pw-loading]'), emi = checkout && (document.querySelector(root.dataset.form + ' [name=pay_method]:checked') || {}).value === 'emi';
+    if (lt) lt.textContent = emi ? 'Sending your EMI request…' : 'Opening a secure payment window…';
+    $('#pwTitle').hidden = emi;
+    $('[data-pw-ref]').textContent = emi ? 'EMI request' : 'Payment';
     state('loading');
     post(startUrl, startBody()).then(function (j) {
       if (!j.ok && checkout && j.errors) {
@@ -51,6 +55,7 @@
         return;
       }
       if (!j.ok) { $('[data-pw-msg]').textContent = j.message || 'Payment could not be started.'; state('error'); return; }
+      if (j.redirect) { location.href = j.redirect; return; } // EMI request: the order exists already
       render(j);
     }, function () { $('[data-pw-msg]').textContent = 'You seem to be offline. Check your connection and try again.'; state('error'); });
   }
@@ -70,7 +75,12 @@
     att = a; submitted = false;
     $('[data-pw-amount]').textContent = a.amount_fmt;
     $('[data-pw-ref]').textContent = a.order_number ? 'Order ' + a.order_number : 'Payment';
-    $('[data-pw-refcode]').textContent = a.ref;
+    $$('[data-pw-refcode]').forEach(function (el) { el.textContent = a.ref; });
+    var bankOnly = !!a.bank_only, how = $('[data-pw-howto]'), bt = $('[data-pw-banktitle]');
+    $('[data-pw-upibox]').hidden = bankOnly;
+    if (how) how.textContent = bankOnly ? 'Transfer to our bank account' : 'Pay by UPI';
+    if (bt) bt.textContent = bankOnly ? 'Bank account details' : 'Above ₹1 lakh? Bank transfer details';
+    $('[name=payer_reference]').placeholder = bankOnly ? 'Reference number from your bank' : '12-digit number from your UPI app';
     var qr = $('[data-pw-qr]'); qr.innerHTML = '';
     if (a.upi) {
       $('[data-pw-vpa]').textContent = a.upi.id;
@@ -84,7 +94,7 @@
     bank.hidden = !a.bank;
     if (a.bank) {
       ['bank', 'holder', 'number', 'ifsc'].forEach(function (k) { $('[data-pw-b="' + k + '"]').textContent = a.bank[k] || '—'; });
-      bank.open = !!a.over_upi_limit;
+      bank.open = bankOnly || !!a.over_upi_limit;
     }
     var wa = $('[data-pw-wa]');
     if (a.whatsapp) { wa.hidden = false; wa.href = 'https://wa.me/' + a.whatsapp + '?text=' + encodeURIComponent('Hello, I paid ' + a.amount_fmt + ' (ref ' + a.ref + ') but the payment window timed out. Payment ID: '); }

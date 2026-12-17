@@ -22,7 +22,7 @@ $info = array_values(array_filter([
 ], fn ($r) => trim($r[2]) !== ''));
 $faq = [
     ['Is delivery really included?', 'Yes. Every price on the site includes delivery to your site. There is no delivery charge at checkout.'],
-    ['How do I pay?', 'By UPI — ' . $num($advance) . '% advance or the full amount at checkout. Bank transfer is available for large amounts. We check every payment by hand and confirm on WhatsApp.'],
+    ['How do I pay?', (($pays = store_pay_list()) !== '' ? 'By ' . $pays . ', chosen at checkout. ' : '') . (isset(\App\Services\Payment\PaymentMethods::offered()['cash']) ? 'With cash you pay ' . $num($advance) . '% online to book and the rest in cash at delivery. ' : '') . 'We check every payment by hand and confirm on WhatsApp.'],
     ['Can I cancel my order?', 'You can’t cancel once we’ve confirmed the order, because we start cutting stone to your size. Before that, message us and we’ll help.'],
     ['What if a piece arrives broken?', 'Report it with photos soon after delivery. We review it and send a replacement.'],
     ['Is GST included?', $taxIncluded ? 'Yes, prices include GST. The tax is shown on your invoice.' : 'Prices are before GST. ' . $num($gst) . '% GST is added at checkout and shown on your invoice.'],

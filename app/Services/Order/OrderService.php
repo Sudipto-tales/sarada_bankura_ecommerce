@@ -183,6 +183,9 @@ final class OrderService
                 'order_status' => 'pending',
                 'channel' => $online ? 'online' : 'offline',
                 'channel_detail' => $channelDetail,
+                'payment_method' => $online ? ($in['payment_method'] ?? null) : null, // server-set by Store\Checkout
+                'emi_months' => $online ? ($in['emi_months'] ?? null) : null,
+                'emi_provider' => $online ? ($in['emi_provider'] ?? null) : null,
                 'public_token' => bin2hex(random_bytes(16)),
                 'subtotal' => $subtotal,
                 'discount_amount' => $discount,
@@ -410,6 +413,9 @@ final class OrderService
             throw new OrderException('Order ' . $o['order_number'] . ' is ' . strtolower(self::STATUSES[$from] ?? $from)
                 . ' — it can’t be moved to ' . strtolower(self::STATUSES[$to] ?? $to) . '.');
         }
+        if ($to === 'accepted' && self::emiWaiting($o)) {
+            throw new OrderException('Order ' . $o['order_number'] . ' is an EMI request. Record the money from the finance company first, then accept it.');
+        }
         $by = isset($meta['by']) ? (int) $meta['by'] : null;
         $note = blank_to_null(mb_substr(trim((string) ($meta['note'] ?? '')), 0, 1000));
         $now = date('Y-m-d H:i:s');
@@ -493,6 +499,12 @@ final class OrderService
         \App\Services\Push\OrderPush::transition($orderId, $to); // app push (dispatched / delivered), never throws
 
         return ['otp' => $otp, 'warnings' => $warnings, 'otp_sent' => $otpSent];
+    }
+
+    /** An EMI order the finance company hasn't paid for yet (no confirmed money). */
+    public static function emiWaiting(array $o): bool
+    {
+        return ($o['payment_method'] ?? null) === 'emi' && $o['order_status'] === 'pending' && (float) $o['paid_amount'] <= 0;
     }
 
     /**

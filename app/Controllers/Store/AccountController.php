@@ -314,7 +314,7 @@ class AccountController
     public static function orders(int $cid): array
     {
         $rows = DB::select('SELECT id, order_number, order_status, channel, channel_detail, public_token, grand_total, due_amount, paid_amount,
-            pending_verification_amount, payment_status, created_at FROM orders WHERE customer_id = ? ORDER BY id DESC LIMIT 100', [$cid]);
+            pending_verification_amount, payment_status, payment_method, created_at FROM orders WHERE customer_id = ? ORDER BY id DESC LIMIT 100', [$cid]);
         if ($rows === []) {
             return [];
         }
@@ -337,7 +337,8 @@ class AccountController
             $names = array_values(array_unique($items[(int) $r['id']] ?? []));
             $r['items_line'] = implode(', ', array_slice($names, 0, 3)) . (count($names) > 3 ? ' +' . (count($names) - 3) . ' more' : '');
             $r['image'] = $cards[$firstProduct[(int) $r['id']] ?? 0]['image'] ?? null;
-            $r['can_pay'] = (float) $r['due_amount'] > 0.009 && !in_array($r['order_status'], ['rejected', 'cancelled'], true);
+            $r['can_pay'] = (float) $r['due_amount'] > 0.009 && !in_array($r['order_status'], ['rejected', 'cancelled'], true)
+                && !\App\Services\Order\OrderService::emiWaiting($r);
         }
 
         return $rows;

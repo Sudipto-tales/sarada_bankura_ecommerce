@@ -26,7 +26,12 @@ $steps = [
 $pending = (float) $o['pending_verification_amount'];
 $due = (float) $o['due_amount'];
 $waText = 'Hello, about my order ' . $o['order_number'];
-$canPayNow = $st !== 'rejected' && $dueNow > 0 && $canPay;
+$emiWait = OS::emiWaiting($o);
+$payBy = (string) ($o['payment_method'] ?? '');
+$canPayNow = $st !== 'rejected' && $dueNow > 0 && $canPay && !$emiWait;
+if ($emiWait) {
+    $steps['pending'] = ['EMI requested', 'We’ll call you to arrange it', 'calendar-days'];
+}
 $kinds = [
     'verified' => ['circle-check', 'text-teal', 'Confirmed'],
     'pending' => ['clock', 'text-gold', 'Under review'],
@@ -40,7 +45,7 @@ $retLabel = ['submitted' => 'We’re reviewing your request', 'approved' => 'App
   <div class="mb-8 rounded-[28px] bg-ink text-cream p-6 sm:p-8 flex flex-col sm:flex-row gap-5 sm:items-center" role="status">
     <span class="w-14 h-14 rounded-full bg-teal grid place-items-center shrink-0"><?= store_icon('check', '!w-7 !h-7') ?></span>
     <div class="flex-1"><h2 class="font-display text-[30px] leading-tight">Thank you — your order is placed</h2>
-      <p class="text-cream/75 mt-1">We’re checking your payment<?= $pending > 0 ? ' of ' . e(store_inr($pending)) : '' ?>. You’ll hear from us on WhatsApp when it’s confirmed. Keep this page’s link to check your order any time.</p></div>
+      <p class="text-cream/75 mt-1"><?php if ($emiWait): ?>We have your EMI request and will call you to arrange it. There’s nothing to pay now. Keep this page’s link to check your order any time.<?php else: ?>We’re checking your payment<?= $pending > 0 ? ' of ' . e(store_inr($pending)) : '' ?>. You’ll hear from us on WhatsApp when it’s confirmed. Keep this page’s link to check your order any time.<?php endif; ?></p></div>
     <button type="button" class="btn bg-cream text-ink !h-11 shrink-0" data-copy-link hidden data-js-only><?= store_icon('link') ?> Copy link</button>
   </div>
   <?php endif; ?>
@@ -143,6 +148,7 @@ $retLabel = ['submitted' => 'We’re reviewing your request', 'approved' => 'App
           <?php if ((float) $o['discount_amount'] > 0): ?><div class="flex justify-between text-teal"><dt>Discount</dt><dd>− <?= e(store_inr($o['discount_amount'])) ?></dd></div><?php endif; ?>
           <?php foreach ($taxRows as $t): ?><div class="flex justify-between"><dt class="text-ink-500"><?= e($t['label']) ?></dt><dd><?= e(store_inr($t['amount'])) ?></dd></div><?php endforeach; ?>
           <div class="flex justify-between"><dt class="text-ink-500">Delivery</dt><dd class="text-teal font-semibold">Included</dd></div>
+          <?php if ($payBy !== ''): ?><div class="flex justify-between"><dt class="text-ink-500">How you pay</dt><dd><?= e(\App\Services\Payment\PaymentMethods::label($payBy)) ?><?= $o['emi_months'] ? ' · ' . (int) $o['emi_months'] . ' months' : '' ?></dd></div><?php endif; ?>
           <div class="flex justify-between pt-3 border-t border-ink/10 font-semibold"><dt>Order total</dt><dd><?= e(store_inr($o['grand_total'])) ?></dd></div>
           <?php if ($st !== 'rejected'): ?>
           <div class="flex justify-between text-teal"><dt>Paid &amp; confirmed</dt><dd class="font-semibold"><?= e(store_inr($o['paid_amount'])) ?></dd></div>
@@ -152,9 +158,13 @@ $retLabel = ['submitted' => 'We’re reviewing your request', 'approved' => 'App
         </dl>
         <?php if ($lastRejected && $st !== 'rejected'): ?><p class="mt-4 rounded-xl bg-copper-50 text-copper-600 px-4 py-3 text-[13px]">Your payment of <?= e(store_inr($lastRejected['amount'])) ?> could not be confirmed: <?= e((string) $lastRejected['reject_reason']) ?> Contact us if you think this is a mistake.</p><?php endif; ?>
         <?php if ((float) $o['refund_due'] > 0): ?><p class="mt-4 rounded-xl bg-cream px-4 py-3 text-[13px]"><?= e(store_inr($o['refund_due'])) ?> will be refunded to you. Our team will contact you.</p><?php endif; ?>
+        <?php if ($emiWait): ?>
+        <p class="mt-4 rounded-xl bg-cream px-4 py-3 text-[13px]">You asked for EMI<?= $o['emi_provider'] ? ' with ' . e((string) $o['emi_provider']) : '' ?>. We’ll call you to arrange it, and confirm your order after approval.</p>
+        <?php endif; ?>
+        <?php if ($canPayNow && $payBy === 'cash' && !$lastRejected): ?><p class="mt-4 rounded-xl bg-cream px-4 py-3 text-[13px]">Pay the balance in cash at delivery, or pay it online below.</p><?php endif; ?>
         <?php if ($canPayNow): ?>
-        <button type="button" class="btn btn-copper w-full mt-5 no-print" data-pay hidden><?= store_icon('smartphone') ?> Pay <?= e(store_inr($dueNow)) ?> by UPI</button>
-        <p class="text-[12px] text-ink-400 text-center mt-2">Pay any time before delivery. You get 6 minutes to pay and confirm with your payment ID.</p>
+        <button type="button" class="btn btn-copper w-full mt-5 no-print" data-pay hidden><?= store_icon('smartphone') ?> Pay <?= e(store_inr($dueNow)) ?> online</button>
+        <p class="text-[12px] text-ink-400 text-center mt-2">Pay any time before delivery, then confirm with your payment ID in the same window.</p>
         <?php elseif ($st !== 'rejected' && $pending > 0 && $dueNow <= 0): ?>
         <p class="mt-4 text-[13px] text-ink-500">We received your payment details and are confirming them with our bank. Nothing more is due right now.</p>
         <?php endif; ?>

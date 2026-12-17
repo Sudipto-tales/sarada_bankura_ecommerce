@@ -28,9 +28,12 @@ $sections = ['delivery' => 'Delivery', 'payments' => 'Payments', 'orders' => 'Or
         <li>At delivery you’ll get a <b>delivery OTP</b>. Share it only after the stone is unloaded and checked. It stays valid for <?= (int) $otpDays ?> days.</li>
       </ul></section>
       <section id="payments"><h2>Payments</h2><ul>
-        <li>Pay by <b>UPI</b> to our own account. Bank transfer is available for large amounts.</li>
-        <li>At checkout pay a <b><?= (int) $advance ?>% advance</b> (rounded up) or the full amount. Pay the balance any time before or at delivery.</li>
-        <li>The payment window stays open for <b><?= (int) $windowMinutes ?> minutes</b>. If time runs out after you paid, don’t pay again — message us your payment ID (UTR).</li>
+        <?php $pm = \App\Services\Payment\PaymentMethods::offered(); ?>
+        <?php if ($pm !== []): ?><li>At checkout you can pay by <b><?= e(store_pay_list($pm)) ?></b>. Some products don’t allow every option; checkout shows what your bag can use.</li><?php endif; ?>
+        <?php if (isset($pm['upi']) || isset($pm['netbanking'])): ?><li><b><?= e(store_pay_list(array_intersect_key($pm, ['upi' => 1, 'netbanking' => 1]))) ?>:</b> pay the full amount to our own account, then enter the payment ID (UTR) or upload a screenshot.</li><?php endif; ?>
+        <?php if (isset($pm['cash'])): ?><li><b>Cash:</b> pay a <b><?= (int) $advance ?>% advance</b> (rounded up) online to book, with the same proof. Pay the balance in cash at delivery. Cash is for orders below <?= e(\App\Services\Payment\PaymentMethods::rupees((float) $pm['cash']['settings']['limit'])) ?>.</li><?php endif; ?>
+        <?php if (isset($pm['emi'])): ?><li><b>EMI:</b> send a request at checkout and pay nothing then. <?= e((string) $pm['emi']['settings']['company']) ?> decides on approval, interest and the monthly amount. We confirm your order after approval.</li><?php endif; ?>
+        <li>The payment window stays open for <b><?= (int) $windowMinutes ?> minutes</b> for UPI and <?= intdiv(\App\Services\Payment\PayWindow::BANK_SECONDS, 60) ?> minutes for netbanking. If time runs out after you paid, don’t pay again — message us your payment ID (UTR).</li>
         <li>We check every payment by hand. If you pay more than is due, we refund the extra.</li>
         <?php if ($taxIncluded): ?>
         <li>Prices include GST.</li>
@@ -39,8 +42,8 @@ $sections = ['delivery' => 'Delivery', 'payments' => 'Payments', 'orders' => 'Or
         <?php endif; ?>
       </ul></section>
       <section id="orders"><h2>Orders &amp; cancellation</h2><ul>
-        <li>Your order is placed when you submit your payment details.</li>
-        <li>We review each order. If we can’t fulfil it, we’ll tell you why on your order page and refund your advance.</li>
+        <li>Your order is placed when you submit your payment details, or when you send an EMI request.</li>
+        <li>We review each order. If we can’t fulfil it, we’ll tell you why on your order page and refund what you paid.</li>
         <li><b>Orders can’t be cancelled once confirmed</b> — we start cutting stone to your size.</li>
       </ul></section>
       <section id="returns"><h2>Returns &amp; replacements</h2><ul>

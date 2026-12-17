@@ -6,7 +6,7 @@ use App\Controllers\Admin\OrderController;
 use App\Services\Order\DocumentService as Docs;
 use App\Services\Order\OrderService as Orders;
 use App\Services\Order\PaymentService;
-use App\Services\Payment\Accounts;
+use App\Services\Payment\PaymentMethods;
 use App\Services\Store\Context as StoreContext;
 use App\Services\Store\View as StoreView;
 use Vayu\Database\DB;
@@ -93,7 +93,7 @@ class PublicOrderController
             'items' => $items,
             'taxRows' => Docs::taxRows(Docs::taxMode($o), $o['gst_rate'] !== null ? (float) $o['gst_rate'] : null, (float) $o['tax_amount']),
             'dueNow' => PaymentService::dueNow($o),
-            'canPay' => Accounts::defaultUpi() !== null,
+            'canPay' => PaymentMethods::rails() !== [],
             'lastRejected' => PayController::lastRejected((int) $o['id']),
         ];
     }
@@ -117,13 +117,14 @@ class PublicOrderController
      */
     private static function payments(int $orderId): array
     {
-        $methods = ['upi' => 'UPI', 'bank_transfer' => 'Bank transfer', 'cash' => 'Cash', 'cheque' => 'Cheque'];
+        $methods = PaymentService::METHODS;
         $out = [];
         foreach (DB::select("SELECT payment_number, amount, method, reference, received_at FROM payments WHERE order_id = ? AND status = 'received'", [$orderId]) as $p) {
             $out[] = ['kind' => 'verified', 'ref' => (string) $p['payment_number'], 'amount' => (float) $p['amount'], 'method' => $methods[$p['method']] ?? (string) $p['method'], 'reference' => $p['reference'], 'at' => (string) $p['received_at']];
         }
-        foreach (DB::select("SELECT attempt_number, amount, payer_reference, submitted_at, updated_at, status FROM payment_attempts WHERE order_id = ? AND status IN ('submitted', 'rejected')", [$orderId]) as $a) {
-            $out[] = ['kind' => $a['status'] === 'submitted' ? 'pending' : 'rejected', 'ref' => (string) $a['attempt_number'], 'amount' => (float) $a['amount'], 'method' => 'UPI', 'reference' => $a['payer_reference'], 'at' => (string) ($a['submitted_at'] ?? $a['updated_at'])];
+        foreach (DB::select("SELECT t.attempt_number, t.amount, t.payer_reference, t.submitted_at, t.updated_at, t.status, pa.type AS account_type
+            FROM payment_attempts t LEFT JOIN payment_accounts pa ON pa.id = t.payment_account_id WHERE t.order_id = ? AND t.status IN ('submitted', 'rejected')", [$orderId]) as $a) {
+            $out[] = ['kind' => $a['status'] === 'submitted' ? 'pending' : 'rejected', 'ref' => (string) $a['attempt_number'], 'amount' => (float) $a['amount'], 'method' => $a['account_type'] === 'bank' ? 'Bank transfer' : 'UPI', 'reference' => $a['payer_reference'], 'at' => (string) ($a['submitted_at'] ?? $a['updated_at'])];
         }
         foreach (DB::select("SELECT refund_number, amount, method, reference, refunded_at FROM payment_refunds WHERE order_id = ? AND status = 'paid'", [$orderId]) as $r) {
             $out[] = ['kind' => 'refund', 'ref' => (string) $r['refund_number'], 'amount' => (float) $r['amount'], 'method' => $methods[$r['method']] ?? (string) $r['method'], 'reference' => $r['reference'], 'at' => (string) $r['refunded_at']];

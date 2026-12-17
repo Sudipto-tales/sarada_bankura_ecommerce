@@ -15,8 +15,8 @@ use Vayu\Http\UploadedFile;
 use Vayu\Validation\ValidationException;
 
 /**
- * The customer payment window (docs/payments.md): one attempt per opening, 6 minutes, the
- * amount fixed by the server. The only writer of payment_attempts up to "submitted" (Ledger does
+ * The customer payment window (docs/payments.md): one attempt per opening, 6 minutes for UPI and
+ * 30 for a bank transfer, the amount fixed by the server. The only writer of payment_attempts up to "submitted" (Ledger does
  * verify / reject).
  *
  *   order / invoice / request  amount = what is due now (outstanding − awaiting verification)
@@ -26,6 +26,7 @@ use Vayu\Validation\ValidationException;
 final class PayWindow
 {
     public const SECONDS = 360;          // 6-minute window
+    public const BANK_SECONDS = 1800;    // netbanking: adding a new payee is slow
     public const GRACE = 30;             // slow uploads still accepted this long after expiry
     public const UPI_LIMIT = 100000;     // above this, point to bank transfer
     public const CONTEXTS = ['checkout', 'order', 'invoice', 'request'];
@@ -79,14 +80,15 @@ final class PayWindow
      * Storefront checkout: price the server-built order input, take the advance or the full
      * amount, and hold the input on the attempt. No order exists yet.
      * $orderInput must be built by server code (cart → OrderService::create input), never raw POST.
+     * $method = what the customer chose (PaymentMethods), $rail = upi | netbanking (null = first ready).
      *
      * @param array<string,mixed> $orderInput
      * @return array<string,mixed> attempt row
      */
-    public static function forCheckout(array $orderInput, string $choice, ?string $ip = null, ?string $ua = null): array
+    public static function forCheckout(array $orderInput, string $choice, ?string $ip = null, ?string $ua = null, ?string $method = null, ?string $rail = null): array
     {
         self::expireStale();
-        $account = self::account();
+        $account = self::account($rail);
         $q = OrderService::quote($orderInput); // throws ValidationException for a bad cart
         if ($q['grand_total'] <= 0) {
             throw new PaymentException('Your cart total is zero.');
@@ -101,6 +103,7 @@ final class PayWindow
             'customer_name' => $q['customer_name'],
             'customer_phone' => $q['customer_phone'],
             'pay_choice' => $choice,
+            'payment_method' => $method,
             'amount' => $choice === 'full' ? $q['grand_total'] : PaymentService::advance($q['grand_total']),
             'payment_account_id' => (int) $account['id'],
             'cart_snapshot' => json_encode($orderInput, JSON_UNESCAPED_UNICODE),
@@ -200,7 +203,7 @@ final class PayWindow
         $who = $name . ($a['customer_phone'] ? ' · ' . Phone::format((string) $a['customer_phone']) : '');
         if ($a['context'] === 'checkout' && $order) {
             NotificationService::notify('order.new', 'New website order ' . $order['order_number'],
-                Money::inr($a['amount']) . ' paid by UPI, waiting for verification. ' . $who, route('admin.orders.show', ['id' => $order['id']]), 'info', ['order_id' => (int) $order['id']]);
+                Money::inr($a['amount']) . ' paid by ' . (self::isBank($a) ? 'netbanking' : 'UPI') . ($a['payment_method'] === 'cash' ? ' (cash order advance)' : '') . ', waiting for verification. ' . $who, route('admin.orders.show', ['id' => $order['id']]), 'info', ['order_id' => (int) $order['id']]);
             \App\Services\Push\OrderPush::placed((int) $order['id'], $a['amount']); // app push, never throws
         }
         NotificationService::notify('payment.submitted',
@@ -243,7 +246,8 @@ final class PayWindow
     public static function present(array $a): array
     {
         $acc = $a['payment_account_id'] ? Accounts::find((int) $a['payment_account_id']) : null;
-        $bank = Accounts::bankForWindow();
+        // Own rail → the bank account; on a UPI window the bank is the large-amount fallback, if switched on.
+        $bank = self::isBank($a) ? $acc : (PaymentMethods::rails()['netbanking'] ?? null);
         $order = $a['order_id'] ? DB::selectOne('SELECT order_number, public_token FROM orders WHERE id = ?', [(int) $a['order_id']]) : null;
         $amount = (float) $a['amount'];
         $note = trim(($order ? 'Order ' . $order['order_number'] . ' ' : '') . self::shortRef((string) $a['attempt_number']));
@@ -262,6 +266,7 @@ final class PayWindow
                 'uri' => self::upiUri((string) $acc['upi_id'], (string) $acc['payee_name'], $amount, $note),
             ] : null,
             'bank' => $bank ? ['bank' => $bank['bank_name'], 'holder' => $bank['account_holder'], 'number' => $bank['account_number'], 'ifsc' => $bank['ifsc']] : null,
+            'bank_only' => self::isBank($a),
             'over_upi_limit' => $amount > self::UPI_LIMIT,
             'reject_reason' => $a['status'] === 'rejected' ? $a['reject_reason'] : null,
         ];
@@ -292,9 +297,19 @@ final class PayWindow
 
     /* ============================================================ internals */
 
-    private static function account(): array
+    /** True when the window collects by bank transfer instead of UPI. */
+    private static function isBank(array $a): bool
     {
-        $acc = Accounts::defaultUpi();
+        $acc = $a['payment_account_id'] ? Accounts::find((int) $a['payment_account_id']) : null;
+
+        return ($acc['type'] ?? '') === 'bank';
+    }
+
+    /** The receiving account: the chosen rail, or UPI first and then the bank account. */
+    private static function account(?string $rail = null): array
+    {
+        $rails = PaymentMethods::rails();
+        $acc = $rail !== null ? ($rails[$rail] ?? null) : ($rails['upi'] ?? $rails['netbanking'] ?? null);
         if ($acc === null) {
             throw new PaymentException('Online payment isn’t set up yet. Please contact us to pay.');
         }
@@ -302,7 +317,7 @@ final class PayWindow
         return $acc;
     }
 
-    private static function throttle(string $key): void
+    public static function throttle(string $key): void
     {
         try {
             $limiter = app('rate_limiter');
@@ -320,11 +335,12 @@ final class PayWindow
     private static function create(array $row): array
     {
         $now = date('Y-m-d H:i:s');
+        $seconds = self::isBank($row) ? self::BANK_SECONDS : self::SECONDS;
         $id = DB::transaction(static fn(): int => (int) DB::table('payment_attempts')->insertGetId($row + [
             'attempt_number' => DocumentNumber::next('attempt'),
             'public_token' => bin2hex(random_bytes(16)),
             'status' => 'open',
-            'expires_at' => date('Y-m-d H:i:s', time() + self::SECONDS),
+            'expires_at' => date('Y-m-d H:i:s', time() + $seconds),
             'created_at' => $now,
             'updated_at' => $now,
         ]));

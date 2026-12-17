@@ -19,9 +19,9 @@ final class PaymentService
 {
     public const STATUSES = ['unpaid' => 'Unpaid', 'partially_paid' => 'Partly paid', 'paid' => 'Paid', 'overpaid' => 'Overpaid', 'refunded' => 'Refunded'];
 
-    public const METHODS = ['upi' => 'UPI', 'bank_transfer' => 'Bank transfer', 'cash' => 'Cash', 'cheque' => 'Cheque'];
+    public const METHODS = ['upi' => 'UPI', 'bank_transfer' => 'Bank transfer', 'cash' => 'Cash', 'cheque' => 'Cheque', 'emi' => 'EMI (finance company)'];
 
-    /** Minimum advance at checkout (owner: 20 %). */
+    /** Advance on cash orders (owner: 20 %); every other method pays in full. */
     public const ADVANCE_PERCENT = 20;
 
     private static ?bool $ready = null;

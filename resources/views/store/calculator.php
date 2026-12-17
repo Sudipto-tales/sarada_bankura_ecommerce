@@ -104,7 +104,7 @@ $num = static fn($n): string => \App\Services\Store\Purchasable::fmt((float) $n)
         <?php if ($tax_rate > 0): ?><div class="flex justify-between"><dt class="text-cream/70">GST <?= e($num($tax_rate)) ?>%</dt><dd data-out="gst">—</dd></div><?php endif; ?>
         <div class="flex justify-between"><dt class="text-cream/70">Delivery</dt><dd class="text-[#9FD3D6]">Included</dd></div>
         <div class="flex justify-between items-end pt-3 border-t border-cream/10"><dt class="font-semibold">Total</dt><dd class="font-display text-[34px] leading-none" data-out="total">—</dd></div>
-        <div class="flex justify-between text-[#E9B48F]"><dt><?= (int) $advance_percent ?>% advance</dt><dd class="font-semibold" data-out="advance">—</dd></div>
+        <?php if (isset(\App\Services\Payment\PaymentMethods::offered()['cash'])): ?><div class="flex justify-between text-[#E9B48F]"><dt><?= (int) $advance_percent ?>% to book (cash orders)</dt><dd class="font-semibold" data-out="advance">—</dd></div><?php endif; ?>
       </dl>
       <form method="post" action="<?= e((string) route('store.cart.add')) ?>" id="calcForm" class="mt-6">
         <?= csrf_field() ?>

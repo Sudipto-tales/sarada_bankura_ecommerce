@@ -60,6 +60,7 @@ Only the listed class may write these tables or columns. Controllers never updat
 | every number series (order, invoice, receipt, refund, attempt, return, enquiry) | `Order\DocumentNumber::next()` |
 | return tables | `Order\ReturnService` |
 | `payment_accounts` / attempts / payments + refunds | `Payment\Accounts` / `Payment\PayWindow` / `Payment\Ledger` |
+| `payment_methods` / `product_payment_blocks` | `Payment\PaymentMethods` |
 | `admin_users` + roles links / login attempts + remember tokens | `AdminAccess\Staff` / `AdminAccess\Guard` |
 | `whatsapp_messages` (outgoing) | `WhatsApp\WhatsAppService` |
 | carts / saved items / enquiries / storefront `users` + auth tables | `Store\Cart` / `Store\Saved` / `Store\Enquiries` / `Store\CustomerAuth` |

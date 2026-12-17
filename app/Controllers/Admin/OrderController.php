@@ -30,6 +30,7 @@ class OrderController
             'status' => (string) $request->query('status', ''),
             'payment' => (string) $request->query('payment', ''),
             'channel' => (string) $request->query('channel', ''),
+            'method' => (string) $request->query('method', ''),       // what the customer chose at checkout
             'q' => trim((string) $request->query('q', '')),
             'delivery' => (string) $request->query('delivery', ''),   // delivery boy id | failed
         ];
@@ -63,6 +64,12 @@ class OrderController
         if ($f['channel'] === 'online' || $f['channel'] === 'offline') {
             $where[] = 'o.channel = ?';
             $bind[] = $f['channel'];
+        }
+        if (isset(\App\Services\Payment\PaymentMethods::LABELS[$f['method']])) {
+            $where[] = 'o.payment_method = ?';
+            $bind[] = $f['method'];
+        } else {
+            $f['method'] = '';
         }
         if ($f['q'] !== '') {
             $digits = preg_replace('/\D+/', '', $f['q']) ?? '';
@@ -171,7 +178,8 @@ class OrderController
             'refunds' => DB::select('SELECT r.*, pa.name AS account_name FROM payment_refunds r LEFT JOIN payment_accounts pa ON pa.id = r.payment_account_id WHERE r.order_id = ? ORDER BY r.refunded_at DESC, r.id DESC', [$oid]),
             'requests' => DB::select('SELECT * FROM payment_request_logs WHERE order_id = ? ORDER BY id DESC LIMIT 30', [$oid]),
             'payAccounts' => Accounts::all(true),
-            'hasUpi' => Accounts::defaultUpi() !== null,
+            'hasUpi' => \App\Services\Payment\PaymentMethods::rails() !== [],
+            'emiPhone' => (string) (\App\Services\Payment\PaymentMethods::all()['emi']['settings']['phone'] ?? ''),
             'requestMsg' => PaymentRequests::defaultMessage($o),
             'cooldown' => PaymentRequests::cooldownLeft($o),
             // Stage 6 — returns panel + "Return / replace" dialog

@@ -2,10 +2,13 @@
 /**
  * Checkout (design: html/storefront/checkout.html; docs/storefront.md). The summary is the
  * re-priced bag; "Place order" posts this form to /checkout/start through the payment window
- * (pay-window.js, checkout mode). The order is created only when the payment is submitted.
+ * (pay-window.js, checkout mode). The order is created only when the payment is submitted;
+ * an EMI request creates it at once with nothing paid.
  *
  * @var list<array> $lines @var array $totals @var list<array> $tax_rows @var list<string> $states
- * @var string $home_state @var int|float $advance_percent @var bool $tax_included @var bool $can_pay
+ * @var string $home_state @var int|float $advance_percent @var bool $tax_included 
+ * @var array<string, array> $methods what this bag can be paid with (PaymentMethods::forBag) @var array<string,string> $missing why others can't
+ * @var list<string> $rails upi / netbanking, for the cash advance
  * @var array<string,string> $prefill @var array|null $account {customer, addresses} when signed in (S5)
  */
 use App\Services\Order\DocumentService as Docs;
@@ -19,9 +22,20 @@ $rate = (float) $totals['tax_rate'];
 $intra = Docs::taxRows('cgst_sgst', $rate ?: null, (float) $totals['tax']);
 $inter = Docs::taxRows('igst', $rate ?: null, (float) $totals['tax']);
 $state = $v('state') ?: '';
-$plan = old('pay_choice', 'advance') === 'full' ? 'full' : 'advance';
+$can_pay = $methods !== [];
+$payPick = (string) old('pay_method', '');
+$payPick = isset($methods[$payPick]) ? $payPick : (string) array_key_first($methods);
+$via = in_array(old('cash_via', ''), $rails, true) ? (string) old('cash_via') : ($rails[0] ?? '');
 $billSame = (string) old('billing_same', '1') !== '0';
 $balance = round($totals['total'] - $totals['advance'], 2);
+$payNow = ['cash' => store_inr($totals['advance']), 'upi' => store_inr($totals['total']), 'netbanking' => store_inr($totals['total']), 'emi' => store_inr(0)];
+$text = [ // title, what happens
+    'cash' => ['Cash', (int) $advance_percent . '% now to book, then ' . store_inr($balance) . ' in cash at delivery.'],
+    'upi' => ['UPI', 'GPay, PhonePe, Paytm or any UPI app.'],
+    'netbanking' => ['Netbanking', 'Transfer to our bank account by IMPS or NEFT.'],
+    'emi' => ['EMI', 'Nothing to pay now. We call you to arrange it' . (isset($methods['emi']) ? ' with ' . $methods['emi']['settings']['company'] : '') . '.'],
+];
+$notes = ['cash' => 'Balance in cash at delivery', 'upi' => 'Nothing more to pay later.', 'netbanking' => 'Nothing more to pay later.', 'emi' => 'We’ll call you to arrange the EMI.'];
 $stateSelect = static function (string $name, string $selected, string $id) use ($states, $inv): string {
     $h = '<select name="' . e($name) . '" id="' . e($id) . '" class="field" autocomplete="address-level1" required' . $inv($name) . '><option value="">Pick state</option>';
     foreach ($states as $s) {
@@ -38,7 +52,7 @@ $stateSelect = static function (string $name, string $selected, string $id) use 
     <ol class="flex items-center gap-2 text-[13px] text-ink-500" aria-label="Checkout steps">
       <li class="flex items-center gap-2"><span class="w-6 h-6 rounded-full bg-teal text-white grid place-items-center"><?= store_icon('check', '!w-3.5 !h-3.5') ?></span>Bag</li><li class="w-8 h-px bg-ink/20" aria-hidden="true"></li>
       <li class="flex items-center gap-2 text-ink font-semibold" aria-current="step"><span class="w-6 h-6 rounded-full bg-ink text-cream grid place-items-center text-[12px]">2</span>Details</li><li class="w-8 h-px bg-ink/20" aria-hidden="true"></li>
-      <li class="flex items-center gap-2"><span class="w-6 h-6 rounded-full border border-ink/25 grid place-items-center text-[12px]">3</span>Pay by UPI</li>
+      <li class="flex items-center gap-2"><span class="w-6 h-6 rounded-full border border-ink/25 grid place-items-center text-[12px]">3</span>Pay</li>
     </ol>
   </div>
 
@@ -111,21 +125,46 @@ $stateSelect = static function (string $name, string $selected, string $id) use 
       </section>
 
       <section class="bg-white rounded-[24px] border border-ink/5 p-6 sm:p-8">
-        <h2 class="font-display text-[24px] flex items-center gap-3"><span class="w-8 h-8 rounded-full bg-ink text-cream text-[14px] font-sans font-semibold grid place-items-center">3</span>How much to pay now</h2>
-        <div class="mt-6 grid sm:grid-cols-2 gap-3" id="plans">
-          <label class="plan cursor-pointer rounded-2xl border border-ink/15 bg-cream-50 p-4 flex gap-3 transition"><input type="radio" name="pay_choice" value="advance"<?= $plan === 'advance' ? ' checked' : '' ?> class="mt-1 w-4 h-4 accent-[#15211F]"><span><span class="block font-semibold"><?= (int) $advance_percent ?>% advance</span><span class="block font-display text-[24px] mt-0.5"><?= e(store_inr($totals['advance'])) ?></span><span class="block text-[12.5px] text-ink-500 mt-0.5">Balance <?= e(store_inr($balance)) ?> before delivery. We’ll send you a payment link.</span></span></label>
-          <label class="plan cursor-pointer rounded-2xl border border-ink/15 bg-cream-50 p-4 flex gap-3 transition"><input type="radio" name="pay_choice" value="full"<?= $plan === 'full' ? ' checked' : '' ?> class="mt-1 w-4 h-4 accent-[#15211F]"><span><span class="block font-semibold">Pay in full</span><span class="block font-display text-[24px] mt-0.5"><?= e(store_inr($totals['total'])) ?></span><span class="block text-[12.5px] text-ink-500 mt-0.5">Nothing left to pay. Fastest to dispatch.</span></span></label>
+        <h2 class="font-display text-[24px] flex items-center gap-3"><span class="w-8 h-8 rounded-full bg-ink text-cream text-[14px] font-sans font-semibold grid place-items-center">3</span>How you pay</h2>
+        <?php if ($can_pay): ?>
+        <div class="mt-6 grid sm:grid-cols-2 gap-3" id="plans" role="radiogroup" aria-label="How you pay">
+          <?php foreach ($methods as $code => $m): ?>
+          <label class="plan cursor-pointer rounded-2xl border border-ink/15 bg-cream-50 p-4 flex gap-3 transition"><input type="radio" name="pay_method" value="<?= e($code) ?>"<?= $payPick === $code ? ' checked' : '' ?> class="mt-1 w-4 h-4 accent-[#15211F]"><span class="min-w-0"><span class="flex items-center gap-2 font-semibold"><?= store_icon($m['icon'], 'text-teal') ?><?= e($text[$code][0]) ?></span><span class="block font-display text-[24px] mt-0.5"><?= $code === 'emi' ? 'Pay monthly' : e($payNow[$code]) . ' now' ?></span><span class="block text-[12.5px] text-ink-500 mt-0.5"><?= e($text[$code][1]) ?></span><?php if ($m['note']): ?><span class="block text-[12.5px] text-teal mt-1"><?= e((string) $m['note']) ?></span><?php endif; ?></span></label>
+          <?php endforeach; ?>
         </div>
-        <div class="mt-5 flex items-center gap-3 rounded-2xl bg-cream p-4 text-[13.5px]"><span class="w-10 h-10 rounded-xl bg-white grid place-items-center text-teal shrink-0"><?= store_icon('scan-qr-code') ?></span><p><b>UPI only</b> — GPay, PhonePe, Paytm or any UPI app. Bank transfer details are shown in the next step for large amounts. We confirm every payment by hand.</p></div>
+        <?= $err('pay_method') ?>
+        <?php if (isset($methods['cash'])): ?>
+        <fieldset class="mt-4 rounded-2xl bg-cream p-4 text-[14px]" data-pay-more="cash"<?= $payPick === 'cash' ? '' : ' hidden' ?>>
+          <legend class="sr-only">Pay the advance by</legend>
+          <p class="font-semibold">Pay the <?= e($payNow['cash']) ?> advance by</p>
+          <div class="mt-2 flex flex-wrap gap-x-6 gap-y-2">
+            <?php foreach ($rails as $rail): ?><label class="flex items-center gap-2 cursor-pointer"><input type="radio" name="cash_via" value="<?= e($rail) ?>"<?= $via === $rail ? ' checked' : '' ?> class="w-4 h-4 accent-[#15211F]"><?= e(\App\Services\Payment\PaymentMethods::RAILS[$rail]) ?></label><?php endforeach; ?>
+          </div>
+        </fieldset>
+        <?php endif; ?>
+        <?php if (isset($methods['emi'])): ?>
+        <fieldset class="mt-4 rounded-2xl bg-cream p-4 text-[14px]" data-pay-more="emi"<?= $payPick === 'emi' ? '' : ' hidden' ?>>
+          <legend class="sr-only">EMI months</legend>
+          <p class="font-semibold">Over how many months?</p>
+          <div class="mt-2 flex flex-wrap gap-x-6 gap-y-2">
+            <?php foreach ($methods['emi']['settings']['months'] as $i => $mo): ?><label class="flex items-center gap-2 cursor-pointer"><input type="radio" name="emi_months" value="<?= (int) $mo ?>"<?= (string) old('emi_months', (string) $methods['emi']['settings']['months'][0]) === (string) $mo ? ' checked' : '' ?> class="w-4 h-4 accent-[#15211F]"><?= (int) $mo ?> months</label><?php endforeach; ?>
+          </div>
+          <?= $err('emi_months') ?>
+          <p class="mt-2 text-[12.5px] text-ink-500">We’ll call the mobile number above. <?= e((string) $methods['emi']['settings']['company']) ?> decides on approval, interest and the monthly amount. Your order is confirmed after approval.</p>
+        </fieldset>
+        <?php endif; ?>
+        <p class="mt-4 text-[13px] text-ink-500 flex items-start gap-2" data-pay-proof<?= $payPick === 'emi' ? ' hidden' : '' ?>><?= store_icon('shield-check', 'text-teal shrink-0 mt-0.5') ?> After paying, enter your payment ID (UTR) or upload a screenshot. We check every payment by hand.</p>
+        <?php endif; ?>
+        <?php if ($missing): ?><ul class="mt-4 space-y-1 text-[13px] text-ink-500" data-pay-missing><?php foreach ($missing as $why): ?><li class="flex items-start gap-2"><?= store_icon('info', 'shrink-0 mt-0.5') ?> <?= e($why) ?></li><?php endforeach; ?></ul><?php endif; ?>
         <label class="mt-5 flex items-start gap-2.5 text-[14px] cursor-pointer"><input type="checkbox" name="terms" value="1" id="terms"<?= old('terms') ? ' checked' : '' ?> class="mt-0.5 w-4 h-4 accent-[#1E6E74]"><span>I agree to the <a href="<?= e(store_url('/policy')) ?>#terms" class="text-teal font-semibold" target="_blank">terms</a> and <a href="<?= e(store_url('/policy')) ?>#returns" class="text-teal font-semibold" target="_blank">returns policy</a>. I understand an order can’t be cancelled once it’s confirmed.</span></label>
         <?= $err('terms') ?>
         <p id="coErr" class="mt-4 text-[13.5px] text-copper bg-copper-50 rounded-xl px-4 py-3" role="alert"<?= error('cart') === null ? ' hidden' : '' ?>><?= e((string) (error('cart') ?? '')) ?></p>
         <?php if ($can_pay): ?>
-        <button id="placeBtn" class="btn btn-copper w-full mt-5 !h-14 text-[16px]"><?= store_icon('lock-keyhole') ?> Place order &amp; pay <span data-paynow><?= e(store_inr($plan === 'full' ? $totals['total'] : $totals['advance'])) ?></span></button>
-        <p class="mt-3 text-[12.5px] text-ink-400 text-center">A 6-minute payment window opens. Your order is created when you submit your payment details.</p>
-        <noscript><p class="mt-3 text-[13px] text-copper text-center">Paying by UPI needs JavaScript. Turn it on, or <a class="font-semibold underline" href="<?= e(store_wa_link('Hello! I’d like to order the stones in my bag.')) ?>">order on WhatsApp</a>.</p></noscript>
+        <button id="placeBtn" class="btn btn-copper w-full mt-5 !h-14 text-[16px]"><?= store_icon('lock-keyhole') ?> <span data-pay-for="pay"<?= $payPick === 'emi' ? ' hidden' : '' ?>>Place order &amp; pay <span data-paynow><?= e($payNow[$payPick]) ?></span></span><span data-pay-for="emi"<?= $payPick === 'emi' ? '' : ' hidden' ?>>Send EMI request</span></button>
+        <p class="mt-3 text-[12.5px] text-ink-400 text-center" data-pay-for="pay"<?= $payPick === 'emi' ? ' hidden' : '' ?>>A payment window opens: 6 minutes for UPI, 30 minutes for netbanking. Your order is created when you submit your payment details.</p>
+        <noscript><p class="mt-3 text-[13px] text-copper text-center">Paying online needs JavaScript. Turn it on, or <a class="font-semibold underline" href="<?= e(store_wa_link('Hello! I’d like to order the stones in my bag.')) ?>">order on WhatsApp</a>.</p></noscript>
         <?php else: ?>
-        <p class="mt-5 rounded-xl bg-cream px-4 py-3 text-[14px]">Online payment isn’t set up yet. <a href="<?= e(store_wa_link('Hello! I’d like to order: ' . implode(', ', array_map(fn ($l) => $l['name'] . ($l['variant_title'] ? ' (' . $l['variant_title'] . ')' : '') . ' × ' . $num($l['qty']) . ' ' . $l['unit'], $lines)))) ?>" class="font-semibold text-teal" target="_blank" rel="noopener">Send this order on WhatsApp</a> and we’ll confirm it.</p>
+        <p class="mt-5 rounded-xl bg-cream px-4 py-3 text-[14px]"><?= $missing ? 'No single payment option covers everything in your bag. Order the stones separately, or' : 'Online payment isn’t set up yet.' ?> <a href="<?= e(store_wa_link('Hello! I’d like to order: ' . implode(', ', array_map(fn ($l) => $l['name'] . ($l['variant_title'] ? ' (' . $l['variant_title'] . ')' : '') . ' × ' . $num($l['qty']) . ' ' . $l['unit'], $lines)))) ?>" class="font-semibold text-teal" target="_blank" rel="noopener"><?= $missing ? 'send' : 'Send' ?> this order on WhatsApp</a> and we’ll confirm it.</p>
         <?php endif; ?>
       </section>
     </div>
@@ -158,11 +197,10 @@ $stateSelect = static function (string $name, string $selected, string $id) use 
         <div class="flex justify-between items-end pt-3 border-t border-ink/10"><dt class="font-semibold text-[16px]">Total</dt><dd class="font-display text-[26px] leading-none"><?= e(store_inr($totals['total'])) ?></dd></div>
       </dl>
       <div class="mt-4 rounded-2xl bg-ink text-cream p-4 space-y-1.5">
-        <div class="flex justify-between"><span>Pay now</span><b class="text-[18px]" data-paynow><?= e(store_inr($plan === 'full' ? $totals['total'] : $totals['advance'])) ?></b></div>
-        <p class="flex justify-between text-cream/70 text-[13px]" data-plan-note="advance"<?= $plan === 'advance' ? '' : ' hidden' ?>><span>Balance — pay any time before delivery</span><span><?= e(store_inr($balance)) ?></span></p>
-        <p class="text-cream/70 text-[13px]" data-plan-note="full"<?= $plan === 'full' ? '' : ' hidden' ?>>Nothing more to pay later.</p>
+        <div class="flex justify-between"><span>Pay now</span><b class="text-[18px]" data-paynow><?= e($payNow[$payPick] ?? store_inr($totals['total'])) ?></b></div>
+        <?php foreach (array_keys($methods) as $code): ?><p class="flex justify-between text-cream/70 text-[13px]" data-plan-note="<?= e($code) ?>"<?= $payPick === $code ? '' : ' hidden' ?>><span><?= e($notes[$code]) ?></span><?php if ($code === 'cash'): ?><span><?= e(store_inr($balance)) ?></span><?php endif; ?></p><?php endforeach; ?>
       </div>
-      <script type="application/json" id="co-amounts"><?= store_json(['advance' => store_inr($totals['advance']), 'full' => store_inr($totals['total'])]) ?></script>
+      <script type="application/json" id="co-amounts"><?= store_json($payNow) ?></script>
     </aside>
   </form>
 </div>
@@ -170,7 +208,7 @@ $stateSelect = static function (string $name, string $selected, string $id) use 
 <?php if ($can_pay): ?>
 <?= store_partial('pay-window', [
     'start' => (string) route('store.checkout.start'), 'context' => 'checkout',
-    'amount' => store_inr($plan === 'full' ? $totals['total'] : $totals['advance']),
+    'amount' => $payNow[$payPick],
     'mode' => 'checkout', 'form' => '#co', 'done' => (string) route('store.checkout.done'),
 ]) ?>
 <?php endif; ?>

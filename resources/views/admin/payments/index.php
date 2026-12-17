@@ -100,7 +100,7 @@ include __DIR__ . '/../partials/header.php';
       <?php foreach ($rows as $a): $cart = $a['cart_snapshot'] ? json_decode((string) $a['cart_snapshot'], true) : null; ?>
         <tr>
           <td><?= $when($a['created_at'], 'j M, g:i a') ?><small class="block muted text-xs"><?= e((string) $a['attempt_number']) ?> · ref <?= e(PayWindow::shortRef((string) $a['attempt_number'])) ?></small></td>
-          <td><?= e($ctx[$a['context']] ?? $a['context']) ?><small class="block muted text-xs"><?= $a['pay_choice'] === 'advance' ? '20 % advance' : ($a['pay_choice'] === 'full' ? 'Full amount' : 'Amount due') ?></small></td>
+          <td><?= e($ctx[$a['context']] ?? $a['context']) ?><small class="block muted text-xs"><?= $a['pay_choice'] === 'advance' ? '20 % advance' : ($a['pay_choice'] === 'full' ? 'Full amount' : 'Amount due') ?><?= !empty($a['payment_method']) ? ' · ' . e(\App\Services\Payment\PaymentMethods::label($a['payment_method'])) . ' order' : '' ?></small></td>
           <td><?= $orderLink($a['order_id'], $a['order_number']) ?><?= $cart ? '<small class="block muted text-xs">' . count((array) ($cart['items'] ?? [])) . ' item cart, no order created</small>' : '' ?></td>
           <td><b><?= e((string) ($a['customer_name'] ?: '—')) ?></b><small class="block muted text-xs"><?= e(Phone::format((string) $a['customer_phone'])) ?></small></td>
           <td class="r"><b><?= $inr($a['amount']) ?></b></td>

@@ -74,7 +74,7 @@ $nowLocal = date('Y-m-d\TH:i');
     <div class="pm-diff" data-f="over" hidden></div>
     <div class="grid2">
       <div class="field"><label>Received into</label><select name="payment_account_id"><?= $accOpts() ?></select><div class="hint">Required except for cash.</div><div class="err" data-err="payment_account_id"></div></div>
-      <div class="field"><label>Reference</label><input name="reference" maxlength="80" placeholder="Cheque no. / UTR"><div class="err" data-err="reference"></div></div>
+      <div class="field"><label>Reference</label><input name="reference" maxlength="80" placeholder="Cheque no. / UTR / loan ref."><div class="err" data-err="reference"></div></div>
     </div>
     <div class="grid2">
       <div class="field"><label>Received on</label><input type="datetime-local" name="received_at" value="<?= $nowLocal ?>" max="<?= $nowLocal ?>"><div class="err" data-err="received_at"></div></div>
@@ -202,8 +202,8 @@ $scripts = ($scripts ?? '') . '<script>window.PM=' . $pmCfg . ';</script>' . <<<
   if(R){var rf=R.querySelector('form')||R;
     R.querySelector('[name=amount]').addEventListener('input',function(){var due=Math.round(parseFloat(R.dataset.due||0)*100),c=cents(this.value),ov=R.querySelector('[data-f=over]');
       ov.hidden=!(c!==null&&c>due);ov.className='pm-diff warn';ov.textContent=c>due?inr((c-due)/100)+' more than due — the extra will show as a refund to give back.':'';});
-    R.querySelector('[name=method]').addEventListener('change',function(){var t=this.value==='cash'?'cash':(this.value==='upi'?'upi':(this.value==='bank_transfer'||this.value==='cheque'?'bank':''));var s=R.querySelector('[name=payment_account_id]');
-      var hit=[].slice.call(s.options).find(function(o){return o.dataset.type===t});if(hit&&!s.value)s.value=hit.value;});
+    R.querySelector('[name=method]').addEventListener('change',function(){var t=this.value==='cash'?'cash':(this.value==='upi'?'upi':(this.value==='bank_transfer'||this.value==='cheque'||this.value==='emi'?'bank':''));var s=R.querySelector('[name=payment_account_id]');
+      var hit=[].slice.call(s.options).find(function(o){return o.dataset.type===t});var now=s.selectedOptions[0];if(hit&&(!s.value||!now||now.dataset.type!==t))s.value=hit.value;});
   }
   function openForm(m,b){var f=m.matches('form')?m:m.querySelector('form');f.reset();clearErr(m);fill(m,b);f.dataset.url=b.dataset.url;m.dataset.due=b.dataset.due||'';show(m);return f;}
   document.addEventListener('click',function(e){

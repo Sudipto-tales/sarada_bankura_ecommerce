@@ -55,7 +55,7 @@ return function (Assert $assert): void {
     $form = [
         'name' => 'Ritika Sen', 'phone' => '98300 12345', 'email' => 'ritika@example.test',
         'pincode' => '722101', 'state' => 'west bengal', 'city' => 'Bankura', 'area' => 'Lalbazar', 'landmark' => 'Near Kali temple',
-        'line1' => '12 Machantala Road', 'line2' => '', 'billing_same' => '1', 'buyer_note' => 'Call before 10 am', 'pay_choice' => 'advance', 'terms' => '1',
+        'line1' => '12 Machantala Road', 'line2' => '', 'billing_same' => '1', 'buyer_note' => 'Call before 10 am', 'pay_method' => 'cash', 'terms' => '1',
         // tampering attempts — none of these may reach the order
         'unit_price' => 1, 'items' => [['product_id' => $kota, 'quantity' => 1, 'unit_price' => 1]], 'discount_amount' => 999, 'customer_id' => 1,
     ];
@@ -101,7 +101,7 @@ return function (Assert $assert): void {
     $total = round((100 * 50 + 2 * 900) * 1.18, 2);
     $assert->equals('start: advance = 20 % of the GST total, rounded up', \App\Services\Order\PaymentService::advance($total), (float) $a1['amount']);
     $assert->that('start: attempt open, no order, token in session', $a1['status'] === 'open' && $a1['order_id'] === null && DB::table('orders')->count() === 0 && session()->get(Checkout::SESSION)['token'] === $a1['public_token']);
-    $a2 = Checkout::start(['pay_choice' => 'full', 'state' => 'Jharkhand', 'pincode' => '834001', 'city' => 'Ranchi'] + $form);
+    $a2 = Checkout::start(['pay_method' => 'upi', 'state' => 'Jharkhand', 'pincode' => '834001', 'city' => 'Ranchi'] + $form);
     $assert->that('start again: previous window closed, full amount', DB::table('payment_attempts')->where('id', $a1['id'])->value('status') === 'expired' && (float) $a2['amount'] === $total);
 
     $assert->that('finish: before submit → refused, cart kept', !Checkout::finish($a2['public_token'])['ok'] && Cart::current() !== null);

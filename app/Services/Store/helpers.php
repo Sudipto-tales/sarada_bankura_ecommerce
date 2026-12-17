@@ -39,6 +39,20 @@ if (!function_exists('store_url')) {
         return Money::inr($v, abs($v - round($v)) < 0.005 ? 0 : 2);
     }
 
+    /**
+     * Payment method names in a sentence: "cash, UPI or netbanking". Default: what the shop offers.
+     *
+     * @param array<string, array<string,mixed>>|null $methods PaymentMethods rows
+     */
+    function store_pay_list(?array $methods = null, string $join = 'or'): string
+    {
+        $names = array_map(static fn(array $m): string => in_array($m['code'], ['upi', 'emi'], true) ? $m['label'] : strtolower($m['label']),
+            array_values($methods ?? \App\Services\Payment\PaymentMethods::offered()));
+        $last = array_pop($names);
+
+        return $names === [] ? (string) $last : implode(', ', $names) . ' ' . $join . ' ' . $last;
+    }
+
     function store_icon(string $name, string $class = ''): string
     {
         return '<i data-lucide="' . e($name) . '"' . ($class !== '' ? ' class="' . e($class) . '"' : '') . ' aria-hidden="true"></i>';

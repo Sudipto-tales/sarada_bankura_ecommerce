@@ -766,9 +766,13 @@
     var amounts = {}; try { amounts = JSON.parse(($('#co-amounts') || {}).textContent || '{}'); } catch (e) { /* ignore */ }
     var home = (form.getAttribute('data-home-state') || '').toLowerCase();
     function plan() {
-      var c = form.querySelector('[name=pay_choice]:checked'), k = c ? c.value : 'advance';
+      var c = form.querySelector('[name=pay_method]:checked'); if (!c) return;
+      var k = c.value;
       $$('[data-paynow]').forEach(function (el) { el.textContent = amounts[k] || el.textContent; });
       $$('[data-plan-note]').forEach(function (el) { el.hidden = el.getAttribute('data-plan-note') !== k; });
+      $$('[data-pay-more]').forEach(function (el) { el.hidden = el.getAttribute('data-pay-more') !== k; });
+      $$('[data-pay-for]').forEach(function (el) { el.hidden = (el.getAttribute('data-pay-for') === 'emi') !== (k === 'emi'); });
+      $$('[data-pay-proof]').forEach(function (el) { el.hidden = k === 'emi'; });
       var amt = document.querySelector('#payWindow [data-pw-amount]'); if (amt) amt.textContent = amounts[k] || amt.textContent;
     }
     function taxRows() {
@@ -780,7 +784,7 @@
       var m = form.querySelector('[data-err-for="' + name + '"]'); if (m) m.textContent = '';
     }
     form.addEventListener('change', function (e) {
-      if (e.target.name === 'pay_choice') plan();
+      if (e.target.name === 'pay_method') { plan(); clearErr('pay_method'); }
       if (e.target.id === 'state') taxRows();
       if (e.target.id === 'sameBill') $('#billBox').hidden = e.target.checked;
       if (e.target.getAttribute('aria-invalid') === 'true' || e.target.id === 'terms') clearErr(e.target.name);
