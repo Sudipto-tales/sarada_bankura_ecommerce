@@ -3,7 +3,6 @@
  * Utility bar + sticky header + mega menu + mobile drawer (design: store.js renderChrome()).
  * @var array|null $chrome @var string $active
  */
-use App\Services\Order\PaymentService;
 use App\Services\Store\Context;
 
 $spaces = $chrome['spaces'] ?? [];
@@ -30,7 +29,7 @@ try {
 <div class="bg-ink text-cream/80 text-[12.5px]"><div class="wrap h-9 flex items-center justify-between gap-4">
   <div class="flex items-center gap-5 overflow-x-auto no-scrollbar whitespace-nowrap">
     <span class="flex items-center gap-1.5"><?= store_icon('truck') ?> Delivery included in every price</span>
-    <span class="hidden sm:flex items-center gap-1.5"><?= store_icon('smartphone') ?> Pay <?= (int) PaymentService::ADVANCE_PERCENT ?>% advance or full by UPI</span>
+    <?php if (($payList = store_pay_list()) !== ''): ?><span class="hidden sm:flex items-center gap-1.5"><?= store_icon('smartphone') ?> Pay by <?= e($payList) ?></span><?php endif; ?>
     <span class="hidden md:flex items-center gap-1.5"><?= store_icon('receipt-text') ?> <?= business('gstin') ? 'GST invoice on every order' : 'Proper bill with every order' ?></span>
   </div>
   <div class="hidden md:flex items-center gap-5 whitespace-nowrap">

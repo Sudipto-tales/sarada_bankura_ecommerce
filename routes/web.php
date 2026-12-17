@@ -290,6 +290,8 @@ $router->group(['prefix' => 'admin', 'middleware' => [\App\Middleware\AdminAuth:
     $router->post('/payments/accounts/{id}/update', [PaymentAccountController::class, 'update'])->name('admin.payments.accounts.update');
     $router->post('/payments/accounts/{id}/default', [PaymentAccountController::class, 'makeDefault'])->name('admin.payments.accounts.default');
     $router->post('/payments/accounts/{id}/delete', [PaymentAccountController::class, 'destroy'])->name('admin.payments.accounts.delete');
+    $router->get('/payments/methods', [\App\Controllers\Admin\PaymentMethodController::class, 'index'])->name('admin.payments.methods');
+    $router->post('/payments/methods', [\App\Controllers\Admin\PaymentMethodController::class, 'save'])->name('admin.payments.methods.save');
     $router->get('/payments/attempts/{id}', [PaymentController::class, 'attempt'])->name('admin.payments.attempts.show');
     $router->post('/payments/attempts/{id}/verify', [PaymentController::class, 'verify'])->name('admin.payments.attempts.verify');
     $router->post('/payments/attempts/{id}/reject', [PaymentController::class, 'reject'])->name('admin.payments.attempts.reject');

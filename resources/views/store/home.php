@@ -11,6 +11,9 @@ $finder = $home['finder'];
 $spot = $home['spotlight'];
 $reviews = $home['reviews'];
 $adv = (int) $home['advance_percent'];
+$payMethods = \App\Services\Payment\PaymentMethods::offered();
+$payCash = isset($payMethods['cash']);
+$payList = ucfirst(store_pay_list($payMethods)) ?: 'UPI';
 $spaces = $chrome['spaces'];
 $featuredSpaces = array_values(array_filter($spaces, fn ($c) => $c['is_featured']));
 $spaceCards = $featuredSpaces !== [] ? $featuredSpaces : $spaces;
@@ -108,7 +111,7 @@ $firstSpace = $spaces[0]['id'] ?? null;
   <div class="mt-4 grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
     <?php foreach ([
         ['truck', 'Delivery included', 'No shipping charge at checkout'],
-        ['smartphone', $adv . '% advance by UPI', 'Or pay in full. Balance at dispatch'],
+        ['smartphone', 'Pay your way', $payList . ($payCash ? '. Cash: ' . $adv . '% to book' : '')],
         ['receipt-text', business('gstin') ? 'GST invoice' : 'Proper bill', 'With a QR to check it online'],
         ['store', 'See the slab first', 'Showroom visit in ' . business('address.city', 'Bankura')],
     ] as [$icon, $head, $sub]): ?>
@@ -265,7 +268,7 @@ $firstSpace = $spaces[0]['id'] ?? null;
         <div class="mt-4 grid grid-cols-3 gap-3 text-[13px]">
           <div><p class="text-cream/55">With 8% wastage</p><b id="calcArea" class="text-[16px]">—</b></div>
           <div><p class="text-cream/55">Estimated total<?= business('tax.prices_include_tax') ? '' : ' (incl. GST)' ?></p><b id="calcTotal" class="text-[16px]">—</b></div>
-          <div><p class="text-cream/55"><?= $adv ?>% advance</p><b id="calcAdvance" class="text-[16px] text-[#E9B48F]">—</b></div>
+          <div<?= $payCash ? '' : ' hidden' ?>><p class="text-cream/55"><?= $adv ?>% to book (cash)</p><b id="calcAdvance" class="text-[16px] text-[#E9B48F]">—</b></div>
         </div>
       </div>
 
@@ -341,7 +344,7 @@ $firstSpace = $spaces[0]['id'] ?? null;
       </div>
       <ol class="lg:col-span-8 grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
         <li class="bg-white rounded-2xl p-5"><span class="font-display text-[28px] text-teal">01</span><h3 class="font-semibold mt-2">Choose your stone</h3><p class="text-[13.5px] text-ink-500 mt-1">Online, or see the slab at the showroom.</p></li>
-        <li class="bg-white rounded-2xl p-5"><span class="font-display text-[28px] text-teal">02</span><h3 class="font-semibold mt-2">Pay by UPI</h3><p class="text-[13.5px] text-ink-500 mt-1"><?= $adv ?>% advance or the full amount. Add your UTR or a screenshot.</p></li>
+        <li class="bg-white rounded-2xl p-5"><span class="font-display text-[28px] text-teal">02</span><h3 class="font-semibold mt-2">Choose how you pay</h3><p class="text-[13.5px] text-ink-500 mt-1"><?= e($payList) ?>. Paid online? Add your UTR or a screenshot.</p></li>
         <li class="bg-white rounded-2xl p-5"><span class="font-display text-[28px] text-teal">03</span><h3 class="font-semibold mt-2">We confirm</h3><p class="text-[13.5px] text-ink-500 mt-1">We check your payment and confirm your order.</p></li>
         <li class="bg-white rounded-2xl p-5"><span class="font-display text-[28px] text-teal">04</span><h3 class="font-semibold mt-2">Delivered</h3><p class="text-[13.5px] text-ink-500 mt-1">Delivery is included. Your <?= business('gstin') ? 'GST invoice' : 'bill' ?> comes with it.</p></li>
       </ol>

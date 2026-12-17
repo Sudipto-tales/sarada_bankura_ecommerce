@@ -9,12 +9,12 @@
  */
 use App\Services\Order\Money;
 use App\Services\Order\PaymentService;
-use App\Services\Payment\Accounts;
+use App\Services\Payment\PaymentMethods;
 
 $payContext ??= 'order';
 $payFloating ??= true;
 $payDue = PaymentService::dueNow($o);
-$payOn = $payDue > 0 && Accounts::defaultUpi() !== null;
+$payOn = $payDue > 0 && PaymentMethods::rails() !== [];
 if (!$payOn) {
     return;
 }
@@ -36,7 +36,7 @@ if (!$payOn) {
       <p class="pw-warn">⚠ Do not close or refresh this window until you submit.</p>
       <section class="pw-step">
         <h3><span>1</span> Pay</h3>
-        <div class="pw-pay">
+        <div class="pw-pay" data-pw-upibox>
           <div class="pw-qr" data-pw-qr aria-label="UPI QR code"></div>
           <div class="pw-upi">
             <small class="muted">UPI ID</small>
@@ -47,7 +47,7 @@ if (!$payOn) {
           </div>
         </div>
         <details class="pw-bank" data-pw-bank hidden>
-          <summary>Above ₹1 lakh? Bank transfer details</summary>
+          <summary data-pw-banktitle>Above ₹1 lakh? Bank transfer details</summary>
           <dl><dt>Bank</dt><dd data-pw-b="bank"></dd><dt>Account name</dt><dd data-pw-b="holder"></dd>
             <dt>Account no.</dt><dd><span data-pw-b="number"></span> <button type="button" class="pw-link" data-pw-copy="acct">Copy</button></dd><dt>IFSC</dt><dd data-pw-b="ifsc"></dd></dl>
           <p class="muted">Use the same Step 2 below with your IMPS / NEFT reference.</p>

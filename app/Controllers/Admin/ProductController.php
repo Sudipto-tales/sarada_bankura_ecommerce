@@ -7,6 +7,7 @@ use App\Models\Product;
 use App\Requests\StoreProductRequest;
 use App\Services\Media\MediaException;
 use App\Services\Media\MediaService as Media;
+use App\Services\Payment\PaymentMethods;
 use Vayu\Database\DB;
 use Vayu\Http\Request;
 use Vayu\Http\Response;
@@ -79,7 +80,7 @@ class ProductController
             $this->deleteVariants($pid);
             // Close its stock alerts (clears their unread notifications), then drop inventory rows with the product.
             \App\Services\Inventory\AlertService::resolveAllFor($pid);
-            foreach (['product_pricing', 'product_attribute_values', 'product_category_map', 'product_tags', 'product_reviews', 'inventory_stock', 'inventory_alerts', 'inventory_movements'] as $t) {
+            foreach (['product_pricing', 'product_attribute_values', 'product_category_map', 'product_tags', 'product_payment_blocks', 'product_reviews', 'inventory_stock', 'inventory_alerts', 'inventory_movements'] as $t) {
                 DB::table($t)->where('product_id', $pid)->delete();
             }
             DB::table('products')->where('id', $pid)->delete();
@@ -99,6 +100,7 @@ class ProductController
     public function store(StoreProductRequest $request): Response
     {
         $variants = $this->validatedVariants($request, 0);
+        $payAllowed = $this->paymentOptions($request);
         $product = Product::create($this->productAttributes($request));
         $id = (int) $product->getKey();
 
@@ -106,6 +108,9 @@ class ProductController
         $this->saveVariants($id, $variants);
         $this->storeMedia($request, $id);
         $this->applyStockTracking($id, $request);
+        if ($payAllowed !== null) {
+            PaymentMethods::saveProduct($id, $payAllowed);
+        }
 
         session()->flash('success', 'Product "' . $product->getAttribute('name') . '" created.');
 
@@ -129,6 +134,7 @@ class ProductController
 
         return view('admin.products.create', $this->formData() + [
             'isEdit' => true,
+            'payBlocked' => PaymentMethods::blocked([$pid])[$pid] ?? [],
             'product' => $product,
             'pricing' => DB::table('product_pricing')->where('product_id', $pid)->first(),
             'attrValues' => $values,
@@ -168,6 +174,7 @@ class ProductController
             'sku.unique' => 'This SKU is already in use.',
         ])->validate();
         $variants = $this->validatedVariants($request, $pid);
+        $payAllowed = $this->paymentOptions($request);
 
         $attrs = $this->productAttributes($request);
         $attrs['slug'] = $this->uniqueSlug($request->input('slug') ?: $request->input('name'), $pid);
@@ -177,6 +184,9 @@ class ProductController
         $this->saveVariants($pid, $variants);
         $this->storeMedia($request, $pid);
         $this->applyStockTracking($pid, $request);
+        if ($payAllowed !== null) {
+            PaymentMethods::saveProduct($pid, $payAllowed);
+        }
 
         session()->flash('success', 'Product "' . $request->input('name') . '" updated.');
 
@@ -336,6 +346,16 @@ class ProductController
         return redirect(str_contains($back, '/admin/products/') ? $back : route('admin.products.show', ['id' => $pid]));
     }
 
+    /**
+     * Ticked payment options; null when the form didn't carry the box (nothing changes then).
+     *
+     * @return list<string>|null
+     */
+    private function paymentOptions(Request $request): ?array
+    {
+        return $request->input('payment_methods_shown') ? PaymentMethods::cleanAllowed((array) $request->input('payment_methods', [])) : null;
+    }
+
     /** @return array<string,mixed> */
     private function productAttributes(Request $request): array
     {
@@ -477,6 +497,7 @@ class ProductController
             'units' => DB::select('SELECT symbol, name, kind FROM units ORDER BY sort, name'),
             'optionGroups' => $this->optionGroups(),
             'attributes' => $this->attributeFields($typeId),
+            'payMethods' => PaymentMethods::all(),
         ];
     }
 

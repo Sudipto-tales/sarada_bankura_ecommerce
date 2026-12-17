@@ -121,6 +121,9 @@ include __DIR__ . '/../partials/header.php';
 </section>
 <?php endif; ?>
 
+<?php if (OS::emiWaiting($o)): ?>
+<div class="ord-warnbox"><i data-lucide="calendar-days"></i><div><b>EMI requested · <?= (int) $o['emi_months'] ?> months<?= $o['emi_provider'] ? ' · ' . e((string) $o['emi_provider']) : '' ?></b> — call <?= e((string) $o['customer_name']) ?> on <a class="linkbtn" href="tel:<?= e((string) $o['customer_phone']) ?>"><?= e(\App\Services\Customer\Phone::format((string) $o['customer_phone'])) ?></a><?php if ($emiPhone !== ''): ?>, and the finance company on <a class="linkbtn" href="tel:<?= e($emiPhone) ?>"><?= e(\App\Services\Customer\Phone::format($emiPhone)) ?></a><?php endif; ?>. When the money arrives, use <b>Record payment</b> → EMI with the loan reference. Then you can accept the order.</div></div>
+<?php endif; ?>
 <?php if ($warnings): ?>
 <div class="ord-warnbox"><i data-lucide="triangle-alert"></i><div><b>Stock is short for this order</b> — you can still accept it; stock is only taken out at dispatch.<ul><?php foreach ($warnings as $w): ?><li><?= e($w) ?></li><?php endforeach; ?></ul></div></div>
 <?php endif; ?>
@@ -226,7 +229,7 @@ include __DIR__ . '/../partials/header.php';
 
   <aside class="stack" style="gap:18px">
     <section class="card ord-paycard" id="payment">
-      <div class="card-h"><div><div class="eyebrow">Payment</div><h3><?= $payBadge($o) ?></h3></div>
+      <div class="card-h"><div><div class="eyebrow">Payment<?= !empty($o['payment_method']) ? ' · ' . e(\App\Services\Payment\PaymentMethods::label($o['payment_method'])) . ($o['emi_months'] ? ' ' . (int) $o['emi_months'] . ' months' : '') : '' ?></div><h3><?= $payBadge($o) ?></h3></div>
         <?php if ($payments): ?><a class="linkbtn" href="<?= route('admin.payments') ?>?tab=received&amp;q=<?= rawurlencode((string) $o['order_number']) ?>">All <i data-lucide="arrow-right"></i></a><?php endif; ?></div>
       <div class="ord-paybar"><i style="width:<?= $paidPct ?>%"></i><?php if ((float) $o['pending_verification_amount'] > 0 && (float) $o['grand_total'] > 0): ?><i class="pending" style="width:<?= min(100 - $paidPct, round((float) $o['pending_verification_amount'] / (float) $o['grand_total'] * 100)) ?>%"></i><?php endif; ?></div>
       <div class="ord-paynums">
@@ -249,7 +252,8 @@ include __DIR__ . '/../partials/header.php';
         <?php if ($dueNow > 0): ?><button type="button" class="btn sm" <?= $reqAttrs ?>><i data-lucide="send" style="width:14px"></i>Request <?= $inr0($dueNow) ?></button><?php endif; ?>
         <?php if ((float) $o['paid_amount'] > 0 && (float) $o['refund_due'] <= 0): ?><button type="button" class="btn sm" data-pm-refund data-url="<?= e(route('admin.orders.refunds.store', ['id' => $oid])) ?>" data-number="<?= e((string) $o['order_number']) ?>" data-max="<?= e((string) $o['paid_amount']) ?>" data-suggest="0"><i data-lucide="undo-2" style="width:14px"></i>Refund</button><?php endif; ?>
       </div>
-      <?php if ($dueNow > 0 && !$hasUpi): ?><p class="text-xs muted" style="margin:10px 0 0"><i data-lucide="info" style="width:13px;vertical-align:-2px"></i> Customers can’t pay online until a UPI ID is added under <a class="linkbtn" href="<?= route('admin.payments.accounts') ?>">Receiving accounts</a>.</p><?php endif; ?>
+      <?php if (($o['payment_method'] ?? '') === 'cash' && $dueNow > 0 && $st !== 'rejected'): ?><p class="text-xs muted" style="margin:10px 0 0">Customer chose cash: collect <?= $inr($dueNow) ?> at delivery.</p><?php endif; ?>
+      <?php if ($dueNow > 0 && !$hasUpi): ?><p class="text-xs muted" style="margin:10px 0 0"><i data-lucide="info" style="width:13px;vertical-align:-2px"></i> Customers can’t pay online until UPI or netbanking is on under <a class="linkbtn" href="<?= route('admin.payments.methods') ?>">Payment methods</a> and has a receiving account.</p><?php endif; ?>
 
       <?php if ($payments || $refunds): ?>
       <ul class="pm-ledger">

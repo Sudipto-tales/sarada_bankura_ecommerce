@@ -5,8 +5,8 @@ namespace App\Controllers\Store;
 use App\Controllers\PayController;
 use App\Services\Customer\PincodeLookup;
 use App\Services\Order\PaymentService;
-use App\Services\Payment\Accounts;
 use App\Services\Payment\PaymentException;
+use App\Services\Payment\PaymentMethods;
 use App\Services\Store\Checkout;
 use App\Services\Store\Context;
 use App\Services\Store\View;
@@ -19,7 +19,8 @@ use Vayu\Validation\ValidationException;
  * Checkout (docs/storefront.md).
  *
  *   GET  /checkout                    details form + summary (bag empty / blocked → /cart)
- *   POST /checkout/start              validate + open the 6-minute payment window → JSON for pay-window.js
+ *   POST /checkout/start              validate + open the payment window → JSON for pay-window.js
+ *                               (EMI: create the order at once → JSON {redirect})
  *   POST /checkout/done               after "I have paid — Submit": bag → order, redirect to the order page
  *   GET  /checkout/pincode/{code}     pincode → district / state / post offices (our cache in front of the API)
  */
@@ -41,12 +42,16 @@ class CheckoutController
             return redirect((string) route('store.cart'));
         }
 
+        $bag = PaymentMethods::forBag($sum['lines'], (float) $sum['totals']['total']);
+
         return View::page('store.checkout', $sum + [
             'states' => Checkout::STATES,
             'home_state' => (string) business('address.state', 'West Bengal'),
             'advance_percent' => PaymentService::ADVANCE_PERCENT,
             'tax_included' => (bool) business('tax.prices_include_tax', false),
-            'can_pay' => Accounts::defaultUpi() !== null,
+            'methods' => $bag['methods'],
+            'missing' => $bag['missing'],
+            'rails' => array_keys(PaymentMethods::rails()),
             'prefill' => self::prefill(),
             'account' => self::account(),
         ], [
@@ -60,8 +65,16 @@ class CheckoutController
 
     public function start(Request $request): Response
     {
+        $in = (array) $request->input();
         try {
-            $a = Checkout::start((array) $request->input(), $request->ip(), (string) $request->header('User-Agent'));
+            if (($in['pay_method'] ?? null) === 'emi') {
+                $o = Checkout::requestEmi($in, $request->ip());
+                session()->flash('order_placed', $o['order_number']);
+                $to = (string) route('order.public', ['token' => $o['order_token']]);
+
+                return $request->wantsJson() ? json(['ok' => true, 'redirect' => $to]) : redirect($to);
+            }
+            $a = Checkout::start($in, $request->ip(), (string) $request->header('User-Agent'));
         } catch (ValidationException $e) {
             if (!$request->wantsJson()) {
                 throw $e; // redirect back with errors + old input
@@ -80,7 +93,7 @@ class CheckoutController
         if (!$request->wantsJson()) {
             // The payment window needs JavaScript (QR code, timer). Close the attempt again.
             \App\Services\Payment\PayWindow::close((string) $a['public_token']);
-            session()->flash('error', 'Please turn on JavaScript to pay by UPI, or message us on WhatsApp to order.');
+            session()->flash('error', 'Please turn on JavaScript to pay online, or message us on WhatsApp to order.');
 
             return redirect((string) route('store.checkout'));
         }

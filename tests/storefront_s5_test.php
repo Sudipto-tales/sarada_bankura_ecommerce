@@ -210,7 +210,7 @@ return function (Assert $assert): void {
     // ---------------------------------------------------------------- checkout as a signed-in customer
     Context::setCustomer(CustomerAuth::resolve());
     $lines = Cart::lines();
-    $form = ['name' => 'Ritika Sen', 'phone' => '9000000000', 'address_id' => (string) $a1, 'pincode' => '', 'state' => '', 'city' => '', 'line1' => '', 'billing_same' => '1', 'terms' => '1', 'pay_choice' => 'advance'];
+    $form = ['name' => 'Ritika Sen', 'phone' => '9000000000', 'address_id' => (string) $a1, 'pincode' => '', 'state' => '', 'city' => '', 'line1' => '', 'billing_same' => '1', 'terms' => '1', 'pay_method' => 'cash'];
     $in = Checkout::buildOrderInput($form, $lines);
     $assert->that('checkout: account customer + account phone (typed phone ignored)', $in['customer_id'] === $showroom && !isset($in['new_customer']));
     $assert->that('checkout: saved address used by id (no duplicate address)', $in['shipping_address_id'] === (string) $a1 && !isset($in['new_shipping']));
@@ -222,6 +222,10 @@ return function (Assert $assert): void {
     $loc = static fn($res): string => (string) ($res->getHeaders()['Location'] ?? '');
     $html = $router->dispatch($req('GET', '/account'))->getContent();
     $assert->that('GET /account: orders list includes the showroom order with Pay', str_contains($html, 'MSO/26-27/0001') && str_contains($html, 'Showroom') && str_contains($html, '/pay/' . str_repeat('a', 32)));
+    DB::table('payment_accounts')->insert(['type' => 'upi', 'name' => 'UPI', 'upi_id' => 'shop@sbi', 'payee_name' => 'Shop', 'is_active' => 1, 'is_default_upi' => 1]);
+    $html = $router->dispatch($req('GET', '/checkout'))->getContent();
+    $assert->that('GET /checkout with a saved address: address and payment method both preselected', str_contains($html, 'How you pay')
+        && str_contains($html, 'name="address_id" value="' . $a1 . '" checked') && str_contains($html, 'name="pay_method" value="cash" checked'));
     $html = $router->dispatch($req('GET', '/account/addresses'))->getContent();
     $assert->that('GET /account/addresses: saved address + edit/remove', str_contains($html, '12 Machantala Road') && str_contains($html, '/account/addresses/' . $a1 . '/delete'));
     $html = $router->dispatch($req('GET', '/account/profile'))->getContent();

@@ -44,6 +44,7 @@ $num = static fn($n): string => rtrim(rtrim(number_format((float) $n, 3, '.', ''
 $gstLine = !$tax_included && $gst_rate > 0;
 $line = round($price * $qty, 2);
 $gst = $gstLine ? round($line * $gst_rate / 100, 2) : 0.0;
+$payMethods ??= \App\Services\Payment\PaymentMethods::offered();
 $advance = ceil(($line + $gst) * $advance_percent) / 100;
 $activeVariants = array_values(array_filter($variants, fn ($x) => $x['active']));
 $tones = ['ink' => 'bg-ink text-cream', 'white' => 'bg-white text-ink-500', 'gold' => 'bg-gold text-white', 'teal' => 'bg-teal text-white', 'copper' => 'bg-copper-50 text-copper'];
@@ -213,7 +214,7 @@ $crumbs = array_values(array_filter([
             <p class="text-[12px] text-ink-500 mt-1" data-box-note<?= $pieces ? '' : ' hidden' ?>><?php if ($pieces): ?>= <?= e($num($qty * $pieces)) ?> pieces · <?= e($num(round($qty * (float) $packQty, 2))) ?> sq ft<?php endif; ?></p>
           </div>
           <div class="text-right"><p class="text-[12px] text-ink-400">Line total</p><p class="font-display text-[26px] leading-tight" data-line><?= e(store_inr($line)) ?></p>
-            <p class="text-[12px] text-ink-400"><?php if ($gstLine): ?>+ GST <span data-gst><?= e(store_inr($gst)) ?></span> · <?php endif; ?><?= e($num($advance_percent)) ?>% advance <span data-advance><?= e(store_inr($advance)) ?></span></p></div>
+            <p class="text-[12px] text-ink-400"><?php if ($gstLine): ?>+ GST <span data-gst><?= e(store_inr($gst)) ?></span><?php endif; ?><?php if (isset($payMethods['cash'])): ?><?= $gstLine ? ' · ' : '' ?><?= e($num($advance_percent)) ?>% to book with cash <span data-advance><?= e(store_inr($advance)) ?></span><?php endif; ?></p></div>
         </div>
         <details class="mt-4" data-js-only hidden>
           <summary class="cursor-pointer list-none text-[13.5px] font-semibold text-teal flex items-center gap-1.5"><?= store_icon('ruler') ?> Not sure how much? Work it out from your room</summary>
@@ -257,7 +258,7 @@ $crumbs = array_values(array_filter([
       <?php endif; ?>
       <div class="mt-5 grid grid-cols-3 gap-2 text-center text-[12px] text-ink-500">
         <div class="bg-white rounded-xl py-3 border border-ink/5"><?= store_icon('truck', 'mx-auto text-teal') ?><p class="mt-1">Delivery included</p></div>
-        <div class="bg-white rounded-xl py-3 border border-ink/5"><?= store_icon('smartphone', 'mx-auto text-teal') ?><p class="mt-1"><?= e($num($advance_percent)) ?>% UPI advance</p></div>
+        <div class="bg-white rounded-xl py-3 border border-ink/5"><?= store_icon('smartphone', 'mx-auto text-teal') ?><p class="mt-1"><?= e(ucfirst(store_pay_list($payMethods))) ?: 'Pay on confirmation' ?></p></div>
         <div class="bg-white rounded-xl py-3 border border-ink/5"><?= store_icon('receipt-text', 'mx-auto text-teal') ?><p class="mt-1">GST invoice</p></div>
       </div>
       <?php if ($waPhotos !== ''): ?>

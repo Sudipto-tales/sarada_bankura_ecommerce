@@ -11,7 +11,7 @@ $url = static function (array $over = []) use ($f): string {
     return route('admin.orders') . ($q ? '?' . http_build_query($q) : '');
 };
 $all = array_sum($counts);
-$hasFilters = $f['status'] !== '' || $f['payment'] !== '' || $f['channel'] !== '' || $f['q'] !== '' || $f['delivery'] !== '';
+$hasFilters = $f['status'] !== '' || $f['payment'] !== '' || $f['channel'] !== '' || $f['method'] !== '' || $f['q'] !== '' || $f['delivery'] !== '';
 
 include __DIR__ . '/../partials/header.php';
 ?>
@@ -37,6 +37,7 @@ include __DIR__ . '/../partials/header.php';
 <form class="card toolbar-card glass" method="get" action="<?= route('admin.orders') ?>" id="ordFilters">
   <?php if ($f['status'] !== ''): ?><input type="hidden" name="status" value="<?= e($f['status']) ?>"><?php endif; ?>
   <select class="btn" name="payment" aria-label="Payment"><option value="">Any payment</option><?php foreach (['due' => 'Money due', 'verify' => 'To verify', 'unpaid' => 'Unpaid', 'partially_paid' => 'Partly paid', 'paid' => 'Paid', 'overpaid' => 'Overpaid', 'refund' => 'Refund due', 'refunded' => 'Refunded'] as $k => $l): ?><option value="<?= $k ?>"<?= $f['payment'] === $k ? ' selected' : '' ?>><?= $l ?></option><?php endforeach; ?></select>
+  <select class="btn" name="method" aria-label="How they pay"><option value="">Any method</option><?php foreach (\App\Services\Payment\PaymentMethods::LABELS as $k => $l): ?><option value="<?= $k ?>"<?= $f['method'] === $k ? ' selected' : '' ?>><?= e($l) ?></option><?php endforeach; ?></select>
   <select class="btn" name="channel" aria-label="Channel"><option value="">Online &amp; offline</option><option value="offline"<?= $f['channel'] === 'offline' ? ' selected' : '' ?>>Offline store</option><option value="online"<?= $f['channel'] === 'online' ? ' selected' : '' ?>>Online store</option></select>
   <?php if ($deliveryStaff): ?><select class="btn" name="delivery" aria-label="Delivery"><option value="">Any delivery</option><option value="failed"<?= $f['delivery'] === 'failed' ? ' selected' : '' ?>>Failed delivery</option><?php foreach ($deliveryStaff as $ds): ?><option value="<?= (int) $ds['id'] ?>"<?= $f['delivery'] === (string) $ds['id'] ? ' selected' : '' ?>>Delivery boy: <?= e($ds['name']) ?></option><?php endforeach; ?></select><?php endif; ?>
   <?php if ($hasFilters): ?><a class="linkbtn" href="<?= route('admin.orders') ?>"><i data-lucide="x"></i>Clear</a><?php endif; ?>
@@ -60,7 +61,7 @@ include __DIR__ . '/../partials/header.php';
             <td><a href="<?= route('admin.customers.show', ['id' => $o['customer_id']]) ?>"><b><?= e((string) $o['customer_name']) ?></b></a><small class="block muted text-xs"><?= e(\App\Services\Customer\Phone::format((string) $o['customer_phone'])) ?></small></td>
             <td><?= (int) $o['item_count'] ?> line<?= (int) $o['item_count'] === 1 ? '' : 's' ?></td>
             <td class="whitespace-nowrap"><b><?= $inr($o['grand_total']) ?></b><?php if ($o['gst_rate'] !== null): ?><small class="block muted text-xs">incl. GST <?= e(\App\Services\Order\DocumentService::pct((float) $o['gst_rate'])) ?></small><?php endif; ?></td>
-            <td><div class="pm-cell"><?= $payBadge($o) ?>
+            <td><?php if (!empty($o['payment_method'])): ?><small class="block muted text-xs"><?= OS::emiWaiting($o) ? 'EMI requested' : e(\App\Services\Payment\PaymentMethods::label($o['payment_method'])) ?></small><?php endif; ?><div class="pm-cell"><?= $payBadge($o) ?>
               <?php $rowDue = \App\Services\Order\PaymentService::dueNow($o); if ($rowDue > 0): ?><button type="button" class="iconbtn pm-req" title="Request <?= e($inr($rowDue)) ?>" data-pm-request data-url="<?= e(route('admin.orders.payment-request', ['id' => $oid])) ?>" data-number="<?= e((string) $o['order_number']) ?>" data-due="<?= e((string) $rowDue) ?>" data-email="<?= e((string) $o['customer_email']) ?>" data-phone="<?= e((string) $o['customer_phone']) ?>" data-message="<?= e(\App\Services\Payment\PaymentRequests::defaultMessage($o, $rowDue)) ?>" data-cooldown="<?= \App\Services\Payment\PaymentRequests::cooldownLeft($o) ?>"><i data-lucide="send"></i></button><?php endif; ?></div>
               <?php if ((float) $o['pending_verification_amount'] > 0 && $st !== 'rejected'): ?><a class="pm-chip" href="<?= e($show) ?>#payment">Verify <?= $inr0($o['pending_verification_amount']) ?></a><?php endif; ?>
               <?php if ((float) $o['due_amount'] > 0 && $st !== 'rejected'): ?><small class="block text-xs ord-due"><?= $inr($o['due_amount']) ?> due</small><?php endif; ?>

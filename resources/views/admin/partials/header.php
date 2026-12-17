@@ -126,6 +126,7 @@ try {
         <a class="subitem<?= $nav('payments.requests') ?>" href="<?= route('admin.payments') ?>?tab=requests">Payment requests</a>
         <a class="subitem<?= $nav('payments.failed') ?>" href="<?= route('admin.payments') ?>?tab=failed">Failed attempts</a>
         <a class="subitem<?= $nav('payments.refunds') ?>" href="<?= route('admin.payments') ?>?tab=refunds">Refunds<?= $pay['refund'] ? ' (' . $pay['refund'] . ' due)' : '' ?></a>
+        <?php if (\App\Services\AdminAccess\Guard::can('settings.payment')): ?><a class="subitem<?= $nav('payments.methods') ?>" href="<?= route('admin.payments.methods') ?>">Payment methods</a><?php endif; ?>
         <a class="subitem<?= $nav('payments.accounts') ?>" href="<?= route('admin.payments.accounts') ?>">Receiving accounts</a>
       </div>
     </details>

@@ -365,6 +365,18 @@ include __DIR__ . '/../partials/header.php';
             <label class="checkline"><input type="checkbox" name="is_bestseller" value="1" <?= $chk('is_bestseller', $isEdit ? $pv('is_bestseller', 0) : 0) ? 'checked' : '' ?>> Bestseller</label>
           </div>
         </div>
+        <?php $payPosted = old('payment_methods_shown', null) !== null ? (array) old('payment_methods', []) : null; ?>
+        <div class="field" id="payOptions">
+          <label>Payment options</label>
+          <input type="hidden" name="payment_methods_shown" value="1">
+          <div style="display:flex;flex-wrap:wrap;gap:10px 22px;margin-top:4px">
+            <?php foreach ($payMethods as $code => $m): $on = $payPosted !== null ? in_array($code, $payPosted, true) : !in_array($code, $payBlocked ?? [], true); ?>
+            <label class="checkline"><input type="checkbox" name="payment_methods[]" value="<?= e($code) ?>"<?= $on ? ' checked' : '' ?>> <?= e($m['label']) ?><?php if (!$m['is_active']): ?> <small class="muted">(off for the whole shop)</small><?php endif; ?></label>
+            <?php endforeach; ?>
+          </div>
+          <div class="hint">Untick an option to stop customers using it for this product. Keep at least one.</div>
+          <?php if (error('payment_methods')): ?><div class="err"><?= e((string) error('payment_methods')) ?></div><?php endif; ?>
+        </div>
       </div>
     </div>
 

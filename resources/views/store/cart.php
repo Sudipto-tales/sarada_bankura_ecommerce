@@ -6,8 +6,12 @@
  *
  * @var list<array> $lines @var array $totals @var int|float $advance_percent @var bool $tax_included
  * @var string|null $checkout @var list<array> $reco @var array $sets Store\ScenarioSet::groups() — set parts sit together under the set name
+ * @var array<string, array> $payMethods @var array<string,string> $payMissing PaymentMethods::forBag()
  */
 $sets = $sets ?? [];
+$payMethods ??= [];
+$payMissing ??= [];
+$noCommon = $payMethods === [] && $payMissing !== []; // nothing suits every product in the bag
 $groupOf = [];
 foreach ($sets as $g) {
     foreach ($g['line_ids'] as $lid) {
@@ -21,7 +25,7 @@ if ($groupOf !== []) {
 }
 $shownGroup = [];
 $num = static fn($n): string => \App\Services\Store\Purchasable::fmt((float) $n);
-$step = ['Bag', 'Details', 'Pay by UPI'];
+$step = ['Bag', 'Details', 'Pay'];
 ?>
 <div class="wrap pt-8">
   <div class="flex flex-wrap items-end justify-between gap-4">
@@ -118,13 +122,20 @@ $step = ['Bag', 'Details', 'Pay by UPI'];
       <?php if ($totals['blocked'] > 0): ?>
       <p class="mt-4 text-[13px] text-copper flex gap-2" role="alert"><?= store_icon('alert-circle', 'shrink-0 mt-0.5') ?> <?= (int) $totals['blocked'] ?> line<?= $totals['blocked'] === 1 ? ' can’t' : 's can’t' ?> be bought right now and <?= $totals['blocked'] === 1 ? 'is' : 'are' ?> left out of the total. Remove <?= $totals['blocked'] === 1 ? 'it' : 'them' ?> to continue.</p>
       <?php endif; ?>
-      <?php if ($totals['total'] > 0): ?>
+      <?php if ($totals['total'] > 0 && $payMethods !== []): ?>
       <div class="mt-5 rounded-2xl bg-cream p-4 text-[13.5px]">
-        <p class="font-semibold flex items-center gap-2"><?= store_icon('smartphone', 'text-teal') ?> Pay by UPI at checkout</p>
-        <div class="mt-3 grid grid-cols-2 gap-2"><div class="bg-white rounded-xl p-3"><p class="text-ink-400 text-[12px]"><?= (int) $advance_percent ?>% advance</p><p class="font-bold"><?= e(store_inr($totals['advance'])) ?></p></div><div class="bg-white rounded-xl p-3"><p class="text-ink-400 text-[12px]">Or pay in full</p><p class="font-bold"><?= e(store_inr($totals['total'])) ?></p></div></div>
+        <p class="font-semibold">You can pay by</p>
+        <ul class="mt-2 space-y-1.5"><?php foreach ($payMethods as $code => $m): ?><li class="flex items-center gap-2"><?= store_icon($m['icon'], 'text-teal') ?> <?= e($m['label']) ?><span class="ml-auto text-ink-500"><?= $code === 'cash' ? e(store_inr($totals['advance'])) . ' now (' . (int) $advance_percent . '%)' : ($code === 'emi' ? 'Monthly' : 'In full') ?></span></li><?php endforeach; ?></ul>
+        <?php foreach ($payMissing as $why): ?><p class="mt-2 text-[12.5px] text-ink-500"><?= e($why) ?></p><?php endforeach; ?>
+      </div>
+      <?php elseif ($totals['total'] > 0 && $noCommon): ?>
+      <div class="mt-5 rounded-2xl bg-copper-50 p-4 text-[13.5px]" role="alert">
+        <p class="font-semibold">No single payment option covers everything in your bag</p>
+        <?php foreach ($payMissing as $why): ?><p class="mt-1.5 text-ink-500"><?= e($why) ?></p><?php endforeach; ?>
+        <p class="mt-2">Order them separately, or <a class="font-semibold text-teal" href="<?= e(store_wa_link('Hello! I’d like to order: ' . implode(', ', array_map(fn ($l) => $l['name'] . ' × ' . $num($l['qty']) . ' ' . $l['unit'], array_filter($lines, fn ($l) => $l['line_ok']))))) ?>" target="_blank" rel="noopener">message us on WhatsApp</a>.</p>
       </div>
       <?php endif; ?>
-      <?php if ($checkout !== null && $totals['blocked'] === 0 && $totals['count'] > 0): ?>
+      <?php if ($checkout !== null && $totals['blocked'] === 0 && $totals['count'] > 0 && !$noCommon): ?>
         <a href="<?= e($checkout) ?>" class="btn btn-copper w-full mt-5">Continue to checkout <?= store_icon('arrow-right') ?></a>
       <?php elseif ($checkout === null): ?>
         <a href="<?= e(store_wa_link('Hello! I’d like to order: ' . implode(', ', array_map(fn ($l) => $l['name'] . ($l['variant_title'] ? ' (' . $l['variant_title'] . ')' : '') . ' × ' . $num($l['qty']) . ' ' . $l['unit'], array_filter($lines, fn ($l) => $l['line_ok']))))) ?>" class="btn btn-copper w-full mt-5" target="_blank" rel="noopener"><?= store_icon('message-circle') ?> Order this bag on WhatsApp</a>
@@ -132,7 +143,7 @@ $step = ['Bag', 'Details', 'Pay by UPI'];
       <?php else: ?>
         <button class="btn btn-copper w-full mt-5" disabled>Continue to checkout</button>
       <?php endif; ?>
-      <?php if ($checkout !== null): ?><p class="mt-3 text-[12px] text-ink-400 text-center">Your order is placed only after you submit your payment details.</p><?php endif; ?>
+      <?php if ($checkout !== null): ?><p class="mt-3 text-[12px] text-ink-400 text-center">You choose how to pay in the next step.</p><?php endif; ?>
       <div class="mt-5 pt-5 border-t border-ink/10 grid grid-cols-3 text-center text-[11.5px] text-ink-500 gap-2"><span><?= store_icon('shield-check', 'mx-auto text-teal') ?>Checked by hand</span><span><?= store_icon('receipt-text', 'mx-auto text-teal') ?>GST invoice</span><span><?= store_icon('package-check', 'mx-auto text-teal') ?>Breakage replaced</span></div>
     </aside>
   </div>

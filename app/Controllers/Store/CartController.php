@@ -29,11 +29,15 @@ class CartController
             }
         }
         $lines = Cart::lines();
+        $totals = Cart::totals($lines);
+        $pay = \App\Services\Payment\PaymentMethods::forBag($lines, (float) $totals['total']);
         $inBag = array_map(fn ($l) => $l['product_id'], $lines);
 
         return View::page('store.cart', [
             'lines' => $lines,
-            'totals' => Cart::totals($lines),
+            'totals' => $totals,
+            'payMethods' => $pay['methods'],
+            'payMissing' => $pay['missing'],
             'sets' => \App\Services\Store\ScenarioSet::groups($lines),
             'advance_percent' => PaymentService::ADVANCE_PERCENT,
             'tax_included' => (bool) business('tax.prices_include_tax', false),

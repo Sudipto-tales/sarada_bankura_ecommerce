@@ -59,7 +59,7 @@ $canPayNow = $st !== 'rejected' && $dueNow > 0 && $canPay;
       </div>
     </div>
   </div>
-  <?php if ($canPayNow): ?><p class="text-center text-[12.5px] text-ink-400 mt-5">The 6-minute timer starts only when you press Pay now. UPI or bank transfer, checked by hand.</p><?php endif; ?>
+  <?php if ($canPayNow): ?><p class="text-center text-[12.5px] text-ink-400 mt-5">The timer starts only when you press Pay now. Every payment is checked by hand.</p><?php endif; ?>
 </div>
 <?php if ($canPayNow): ?>
 <?= store_partial('pay-window', ['start' => (string) route('pay.start', ['token' => $o['public_token']]), 'context' => 'request', 'amount' => store_inr($dueNow)]) ?>

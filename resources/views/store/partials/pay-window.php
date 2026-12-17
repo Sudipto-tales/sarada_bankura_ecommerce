@@ -22,13 +22,13 @@ $mode ??= null;
       <button type="button" class="w-9 h-9 grid place-items-center rounded-full hover:bg-white/10 text-[24px] leading-none" data-pw-close aria-label="Close">×</button>
     </header>
 
-    <div class="p-6" data-pw-state="loading"><p class="text-ink-500 flex items-center gap-2"><span class="w-4 h-4 border-2 border-teal border-t-transparent rounded-full animate-spin"></span> Opening a secure payment window…</p></div>
+    <div class="p-6" data-pw-state="loading"><p class="text-ink-500 flex items-center gap-2"><span class="w-4 h-4 border-2 border-teal border-t-transparent rounded-full animate-spin"></span> <span data-pw-loading>Opening a secure payment window…</span></p></div>
 
     <div class="p-5 sm:p-6 space-y-4" data-pw-state="open" hidden>
       <p class="rounded-xl bg-[#FBEFD5] text-[#5c3d00] font-semibold text-[13px] px-4 py-2.5">Don’t close or refresh this window until you submit.</p>
       <section class="rounded-2xl border border-ink/10 p-4">
-        <h3 class="flex items-center gap-2 font-semibold text-[14px]"><span class="w-6 h-6 rounded-full bg-ink text-cream grid place-items-center text-[12px]">1</span> Pay by UPI</h3>
-        <div class="mt-3 flex flex-wrap gap-4 items-start">
+        <h3 class="flex items-center gap-2 font-semibold text-[14px]"><span class="w-6 h-6 rounded-full bg-ink text-cream grid place-items-center text-[12px]">1</span> <span data-pw-howto>Pay by UPI</span></h3>
+        <div class="mt-3 flex flex-wrap gap-4 items-start" data-pw-upibox>
           <div class="w-[168px] h-[168px] shrink-0 rounded-xl bg-cream overflow-hidden" data-pw-qr aria-label="UPI QR code"></div>
           <div class="flex-1 min-w-[180px] flex flex-col gap-1">
             <span class="text-[12px] text-ink-400">UPI ID</span>
@@ -39,14 +39,14 @@ $mode ??= null;
           </div>
         </div>
         <details class="mt-3 text-[13px]" data-pw-bank hidden>
-          <summary class="cursor-pointer font-semibold">Above ₹1 lakh? Bank transfer details</summary>
+          <summary class="cursor-pointer font-semibold" data-pw-banktitle>Above ₹1 lakh? Bank transfer details</summary>
           <dl class="mt-3 grid grid-cols-[auto,1fr] gap-x-4 gap-y-1.5">
             <dt class="text-ink-400">Bank</dt><dd class="font-semibold" data-pw-b="bank"></dd>
             <dt class="text-ink-400">Account name</dt><dd class="font-semibold" data-pw-b="holder"></dd>
             <dt class="text-ink-400">Account no.</dt><dd class="font-semibold"><span data-pw-b="number"></span> <button type="button" class="text-[12px] text-teal underline" data-pw-copy="acct">Copy</button></dd>
             <dt class="text-ink-400">IFSC</dt><dd class="font-semibold" data-pw-b="ifsc"></dd>
           </dl>
-          <p class="mt-2 text-ink-500">Then confirm below with your IMPS / NEFT reference.</p>
+          <p class="mt-2 text-ink-500">Put <b class="text-ink" data-pw-refcode></b> in the remarks, then confirm below with your IMPS / NEFT reference.</p>
         </details>
       </section>
       <form class="rounded-2xl border border-ink/10 p-4 space-y-3" data-pw-form novalidate>

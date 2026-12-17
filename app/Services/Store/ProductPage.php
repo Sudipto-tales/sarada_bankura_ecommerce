@@ -3,6 +3,7 @@
 namespace App\Services\Store;
 
 use App\Services\Order\PaymentService;
+use App\Services\Payment\PaymentMethods;
 use Vayu\Database\DB;
 
 /**
@@ -90,6 +91,9 @@ final class ProductPage
             'reviews' => self::reviews($id),
             'related' => self::related($id, $primary, $parent),
             'advance_percent' => PaymentService::ADVANCE_PERCENT,
+            'payMethods' => $set !== null && $setMode
+                ? array_intersect_key(PaymentMethods::forProduct($id), ...array_map(static fn(array $p): array => PaymentMethods::forProduct((int) $p['id']), $set['parts']))
+                : PaymentMethods::forProduct($id),
             'gst_rate' => Cart::taxRate(), // same rule as the bag: GST only when prices exclude it and a GSTIN is set
             'tax_included' => (bool) business('tax.prices_include_tax', false),
         ];

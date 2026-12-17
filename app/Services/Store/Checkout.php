@@ -4,7 +4,12 @@ namespace App\Services\Store;
 
 use App\Services\Customer\Phone;
 use App\Services\Customer\PincodeLookup;
+use App\Services\NotificationService;
 use App\Services\Order\DocumentService as Docs;
+use App\Services\Order\Money;
+use App\Services\Order\OrderService;
+use App\Services\Payment\PaymentException;
+use App\Services\Payment\PaymentMethods;
 use App\Services\Payment\PayWindow;
 use Vayu\Database\DB;
 use Vayu\Validation\ValidationException;
@@ -13,9 +18,11 @@ use Vayu\Validation\ValidationException;
  * Storefront checkout (docs/storefront.md): bag → server-built order input → PayWindow.
  *
  *   start()   validate the form, build the OrderService::create input from the re-priced bag
- *             (prices from the DB, never the request), open a 6-minute checkout attempt and
+ *             (prices from the DB, never the request), check the chosen payment method
+ *             (PaymentMethods), open a checkout attempt (6 min UPI, 30 min bank) and
  *             remember its token in the session. No order exists yet.
  *   (customer pays and submits in the window → PayWindow::submit creates the order)
+ *   requestEmi()  EMI: no money now, so the order is created at once as an EMI request.
  *   finish()  token must be this session's attempt and submitted → Cart::convert → order page.
  *
  * The form's field names are the keys of the errors thrown here, so the page can show them inline.
@@ -256,7 +263,90 @@ final class Checkout
     /* ================================================================ start / finish */
 
     /**
-     * Validate, build, open the payment window. Throws ValidationException (form errors) or
+     * The payment method from the form, checked against what this bag may use right now.
+     *
+     * @param array<string,mixed> $in pay_method, cash_via (cash: upi | netbanking), emi_months
+     * @param list<array<string,mixed>> $lines
+     * @return array{method: string, rail: ?string, months: ?int, config: array<string,mixed>}
+     */
+    private static function payment(array $in, array $lines): array
+    {
+        $bag = PaymentMethods::forBag($lines, (float) Cart::totals($lines)['total']);
+        $code = is_string($in['pay_method'] ?? null) ? $in['pay_method'] : '';
+        if ($bag['methods'] === []) {
+            throw new PaymentException($bag['missing'] === [] ? 'Online payment isn’t set up yet. Please contact us to pay.'
+                : 'No single payment option covers everything in your bag. Order the stones separately, or message us on WhatsApp.');
+        }
+        if (!isset($bag['methods'][$code])) {
+            throw new ValidationException(['pay_method' => [$bag['missing'][$code] ?? ($code === '' ? 'Choose how you want to pay.' : 'This payment option isn’t available any more. Choose another one.')]]);
+        }
+        $config = $bag['methods'][$code];
+        $rail = isset(PaymentMethods::RAILS[$code]) ? $code : null;
+        $months = null;
+        if ($code === 'cash') {
+            $rails = PaymentMethods::rails();
+            $rail = is_string($in['cash_via'] ?? null) && $in['cash_via'] !== '' ? $in['cash_via'] : (string) array_key_first($rails);
+            if (!isset($rails[$rail])) {
+                throw new ValidationException(['pay_method' => ['Choose how to pay the advance.']]);
+            }
+        }
+        if ($code === 'emi') {
+            $months = (int) (is_scalar($in['emi_months'] ?? null) ? $in['emi_months'] : 0);
+            if (!in_array($months, $config['settings']['months'], true)) {
+                throw new ValidationException(['emi_months' => ['Choose the number of months.']]);
+            }
+        }
+
+        return ['method' => $code, 'rail' => $rail, 'months' => $months, 'config' => $config];
+    }
+
+    /**
+     * EMI: create the order now with nothing paid ("EMI requested"); staff arrange it with the
+     * finance company. Only one order per bag, even on a double click.
+     *
+     * @param array<string,mixed> $in
+     * @return array{order_token: string, order_number: string}
+     */
+    public static function requestEmi(array $in, ?string $ip = null): array
+    {
+        $cart = Cart::current();
+        $lines = $cart === null ? [] : Cart::lines();
+        $input = self::buildOrderInput($in, $lines);
+        $pay = self::payment(['pay_method' => 'emi'] + $in, $lines);
+        $s = $pay['config']['settings'];
+        $input = ['payment_method' => 'emi', 'emi_months' => $pay['months'], 'emi_provider' => (string) $s['company']] + $input;
+        PayWindow::throttle('emi:' . (Context::customer()['customer_id'] ?? $ip));
+        $cartId = (int) $cart['id'];
+        try {
+            $orderId = DB::transaction(static function () use ($cartId, $input): int {
+                $id = OrderService::create($input, null, ['online' => true]);
+                $n = DB::update("UPDATE carts SET status = 'converted', converted_order_id = ?, updated_at = ? WHERE id = ? AND status = 'active'", [$id, date('Y-m-d H:i:s'), $cartId]);
+                if ($n !== 1) {
+                    throw new PaymentException('This bag was already ordered. Check your orders.');
+                }
+
+                return $id;
+            });
+        } catch (ValidationException $e) {
+            throw new ValidationException(['cart' => array_values(array_unique(array_merge(...array_values($e->errors()))))]);
+        }
+        $prev = self::session();
+        if ($prev !== null) {
+            PayWindow::close($prev['token']);
+            session()->forget(self::SESSION);
+        }
+        Context::reset();
+        $o = DB::selectOne('SELECT order_number, public_token, grand_total, customer_name, customer_phone FROM orders WHERE id = ?', [$orderId]);
+        NotificationService::notify('order.new', 'EMI request ' . $o['order_number'],
+            Money::inr($o['grand_total']) . ' over ' . $pay['months'] . ' months (' . $s['company'] . '). Call ' . $o['customer_name'] . ' · ' . Phone::format((string) $o['customer_phone']),
+            route('admin.orders.show', ['id' => $orderId]), 'info', ['order_id' => $orderId]);
+        \App\Services\Push\OrderPush::emiRequested($orderId); // app push, never throws
+
+        return ['order_token' => (string) $o['public_token'], 'order_number' => (string) $o['order_number']];
+    }
+
+    /**
+     * Validate, build, open the payment window (cash advance, UPI or netbanking). Throws ValidationException (form errors) or
      * PaymentException (no UPI account, too many windows, total 0).
      *
      * @param array<string,mixed> $in
@@ -265,7 +355,13 @@ final class Checkout
     public static function start(array $in, ?string $ip = null, ?string $ua = null): array
     {
         $cart = Cart::current();
-        $input = self::buildOrderInput($in, $cart === null ? [] : Cart::lines());
+        $lines = $cart === null ? [] : Cart::lines();
+        $input = self::buildOrderInput($in, $lines);
+        $pay = self::payment($in, $lines);
+        if ($pay['rail'] === null) {
+            throw new PaymentException('EMI orders don’t use the payment window.');
+        }
+        $input['payment_method'] = $pay['method'];
         $input['_cart_id'] = (int) $cart['id']; // ignored by OrderService; lets staff trace the bag
 
         // A new window replaces this visitor's previous unsubmitted one (double click, "Try again").
@@ -274,7 +370,7 @@ final class Checkout
             PayWindow::close($prev['token']);
         }
         try {
-            $a = PayWindow::forCheckout($input, (string) ($in['pay_choice'] ?? 'advance'), $ip, $ua);
+            $a = PayWindow::forCheckout($input, $pay['method'] === 'cash' ? 'advance' : 'full', $ip, $ua, $pay['method'], $pay['rail']);
         } catch (ValidationException $e) {
             throw new ValidationException(['cart' => array_values(array_unique(array_merge(...array_values($e->errors()))))]);
         }

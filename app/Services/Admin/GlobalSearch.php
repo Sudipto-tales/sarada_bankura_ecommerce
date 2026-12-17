@@ -35,6 +35,7 @@ final class GlobalSearch
         ['Create an order', 'admin.orders.create', 'new order bill walk-in', 'circle-plus', null],
         ['Payments', 'admin.payments', 'upi verify refund money', 'wallet', null],
         ['Payment accounts', 'admin.payments.accounts', 'upi bank account qr', 'landmark', null],
+        ['Payment methods', 'admin.payments.methods', 'cash upi netbanking emi limit on off checkout', 'credit-card', 'settings.payment'],
         ['Returns', 'admin.returns', 'replacement refund return', 'undo-2', null],
         ['Return policies', 'admin.return-policies', 'return days policy', 'shield-check', null],
         ['Customers', 'admin.customers', 'clients buyers', 'users', null],
