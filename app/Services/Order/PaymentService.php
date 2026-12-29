@@ -19,7 +19,7 @@ final class PaymentService
 {
     public const STATUSES = ['unpaid' => 'Unpaid', 'partially_paid' => 'Partly paid', 'paid' => 'Paid', 'overpaid' => 'Overpaid', 'refunded' => 'Refunded'];
 
-    public const METHODS = ['upi' => 'UPI', 'bank_transfer' => 'Bank transfer', 'cash' => 'Cash', 'cheque' => 'Cheque', 'emi' => 'EMI (finance company)'];
+    public const METHODS = ['upi' => 'UPI', 'bank_transfer' => 'Bank transfer', 'cash' => 'Cash', 'cheque' => 'Cheque', 'emi' => 'EMI (finance company)', 'coins' => 'Coins'];
 
     /** Advance on cash orders (owner: 20 %); every other method pays in full. */
     public const ADVANCE_PERCENT = 20;

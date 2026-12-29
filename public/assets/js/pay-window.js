@@ -32,7 +32,9 @@
 
   function startBody() {
     if (checkout) { var form = document.querySelector(root.dataset.form); return new FormData(form); }
-    var f = new FormData(); f.append('context', context); return f;
+    // Other windows may carry a small form too (buying coins: the amount).
+    var f = root.dataset.form && document.querySelector(root.dataset.form) ? new FormData(document.querySelector(root.dataset.form)) : new FormData();
+    f.append('context', context); return f;
   }
   function hide() {
     clearInterval(timer);

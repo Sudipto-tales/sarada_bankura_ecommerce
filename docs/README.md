@@ -18,6 +18,7 @@ PHP framework. Production runs on Hostinger with **MariaDB/MySQL**. SQLite is fo
 | [storefront.md](storefront.md) | Public shop, cart, checkout, customer accounts | S1–S5 built |
 | [scenario-sets.md](scenario-sets.md) | Tiles that form one picture across boxes: buy one part or the full set | planned |
 | [tile-boxes.md](tile-boxes.md) | Box tiles: pieces per box × sq ft per piece, calculator in boxes and pieces | planned |
+| [coins.md](coins.md) | Sarada Coins: wallet, pay with coins, cashback, milestones, streaks, referrals (link + QR), buy coins, coin shop | built |
 | [delivery.md](delivery.md) | Delivery boys: assigned orders, load list, delivered with code, money at the door | built |
 | [mobile-app.md](mobile-app.md) | Android app (Capacitor), Play Store, offline, push, APK release workflow | phases 1–4 built; Play submission next |
 | [usage.md](usage.md) · [architecture.md](architecture.md) · [features.md](features.md) · [realtime.md](realtime.md) | The Vayu framework itself | reference |
@@ -57,7 +58,8 @@ Only the listed class may write these tables or columns. Controllers never updat
 | `customers.total_orders / total_spent / last_order_at / lifecycle` | `Customer\CustomerStats` |
 | `orders.order_status` + `order_status_history` | `Order\OrderService::transition()` |
 | `orders.paid_amount / due_amount / payment_status / pending_verification_amount / refund_due` | `Order\PaymentService::syncOrder()` |
-| every number series (order, invoice, receipt, refund, attempt, return, enquiry) | `Order\DocumentNumber::next()` |
+| every number series (order, invoice, receipt, refund, attempt, return, enquiry, coin) | `Order\DocumentNumber::next()` |
+| `coin_lots`, `coin_ledger`, `coin_holds` | `Coins\Wallet` |
 | return tables | `Order\ReturnService` |
 | `payment_accounts` / attempts / payments + refunds | `Payment\Accounts` / `Payment\PayWindow` / `Payment\Ledger` |
 | `payment_methods` / `product_payment_blocks` | `Payment\PaymentMethods` |

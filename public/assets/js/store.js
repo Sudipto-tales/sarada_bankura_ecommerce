@@ -805,15 +805,23 @@
     var form = $('#co'); if (!form) return;
     var amounts = {}; try { amounts = JSON.parse(($('#co-amounts') || {}).textContent || '{}'); } catch (e) { /* ignore */ }
     var home = (form.getAttribute('data-home-state') || '').toLowerCase();
+    var coins = {}; try { coins = JSON.parse(($('#co-coins') || {}).textContent || '{}'); } catch (e) { /* ignore */ }
     function plan() {
       var c = form.querySelector('[name=pay_method]:checked'); if (!c) return;
-      var k = c.value;
-      $$('[data-paynow]').forEach(function (el) { el.textContent = amounts[k] || el.textContent; });
+      var k = c.value, cp = coins[k], use = $('#useCoins'), on = !!(cp && cp.coins > 0 && use && use.checked);
+      // Sarada Coins (docs/coins.md): coins take part of what is due now for this method.
+      var row = $('[data-coin-row]'), none = $('[data-coin-none]');
+      if (row) row.hidden = !(cp && cp.coins > 0);
+      if (none) none.hidden = !!(cp && cp.coins > 0) || !row;
+      if (cp) { $$('[data-coin-n]').forEach(function (el) { el.textContent = cp.n; }); $$('[data-coin-v]').forEach(function (el) { el.textContent = cp.v; }); }
+      $$('[data-coin-line]').forEach(function (el) { el.hidden = !on; });
+      var shown = on ? cp.now : amounts[k];
+      $$('[data-paynow]').forEach(function (el) { el.textContent = shown || el.textContent; });
       $$('[data-plan-note]').forEach(function (el) { el.hidden = el.getAttribute('data-plan-note') !== k; });
       $$('[data-pay-more]').forEach(function (el) { el.hidden = el.getAttribute('data-pay-more') !== k; });
       $$('[data-pay-for]').forEach(function (el) { el.hidden = (el.getAttribute('data-pay-for') === 'emi') !== (k === 'emi'); });
       $$('[data-pay-proof]').forEach(function (el) { el.hidden = k === 'emi'; });
-      var amt = document.querySelector('#payWindow [data-pw-amount]'); if (amt) amt.textContent = amounts[k] || amt.textContent;
+      var amt = document.querySelector('#payWindow [data-pw-amount]'); if (amt) amt.textContent = shown || amt.textContent;
     }
     function taxRows() {
       var st = ($('#state').value || '').toLowerCase(), intra = !st || st === home;
@@ -824,7 +832,7 @@
       var m = form.querySelector('[data-err-for="' + name + '"]'); if (m) m.textContent = '';
     }
     form.addEventListener('change', function (e) {
-      if (e.target.name === 'pay_method') { plan(); clearErr('pay_method'); }
+      if (e.target.name === 'pay_method' || e.target.id === 'useCoins') { plan(); clearErr('pay_method'); }
       if (e.target.id === 'state') taxRows();
       if (e.target.id === 'sameBill') $('#billBox').hidden = e.target.checked;
       if (e.target.getAttribute('aria-invalid') === 'true' || e.target.id === 'terms') clearErr(e.target.name);
@@ -984,6 +992,44 @@
     var qr = $('#appQr');
     if (qr && window.QRCode) new QRCode(qr, { text: qr.getAttribute('data-url'), width: 184, height: 184, colorDark: '#15211F', colorLight: '#ffffff', correctLevel: QRCode.CorrectLevel.M });
   }
+  /* ---------- Sarada Coins wallet (docs/coins.md): invite QR, copy / share, buy-coins calculator ---------- */
+  function wallet() {
+    var qr = $('#referQr');
+    if (qr && window.QRCode) new QRCode(qr, { text: qr.getAttribute('data-url'), width: 184, height: 184, colorDark: '#15211F', colorLight: '#ffffff', correctLevel: QRCode.CorrectLevel.M });
+    $$('[data-copy]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var t = b.getAttribute('data-copy'), label = b.querySelector('span');
+        var done = function () { if (label) { label.textContent = 'Copied'; setTimeout(function () { label.textContent = 'Copy link'; }, 1800); } };
+        if (navigator.clipboard) navigator.clipboard.writeText(t).then(done, function () { prompt('Copy this link', t); });
+        else prompt('Copy this link', t);
+      });
+    });
+    $$('[data-share]').forEach(function (b) {
+      if (!navigator.share) return;
+      b.hidden = false;
+      b.addEventListener('click', function () { navigator.share({ title: document.title, text: b.getAttribute('data-share-text') || '', url: b.getAttribute('data-share') }).catch(function () {}); });
+    });
+
+    var f = $('[data-buy]'); if (!f) return;
+    var per100 = parseFloat(f.getAttribute('data-per100')) || 0, gst = parseFloat(f.getAttribute('data-gst')) || 0, packs = [];
+    try { packs = JSON.parse(f.getAttribute('data-packs') || '[]'); } catch (e) { packs = []; }
+    var amt = $('#buyAmount');
+    var inr = function (n) { return '₹' + n.toLocaleString('en-IN', { maximumFractionDigits: 2 }); };
+    function calc() {
+      var a = Math.round((parseFloat(String(amt.value).replace(/[,₹\s]/g, '')) || 0) * 100) / 100;
+      var coins = per100 > 0 ? Math.floor(Math.round(a * 100) * 100 / Math.round(per100 * 100)) : 0, bonus = 0;
+      packs.forEach(function (p) { if (+p.amount === a) bonus = Math.floor(coins * p.bonus / 100); });
+      var tax = Math.round(a * gst) / 100, total = Math.round((a + tax) * 100) / 100;
+      $$('[data-buy-coins]').forEach(function (el) { el.textContent = (coins + bonus).toLocaleString('en-IN') + (bonus ? ' (incl. ' + bonus.toLocaleString('en-IN') + ' bonus)' : ''); });
+      $$('[data-buy-gst]').forEach(function (el) { el.textContent = inr(tax); });
+      $$('[data-buy-total]').forEach(function (el) { el.textContent = inr(total); });
+      var pw = document.querySelector('#payWindow [data-pw-amount]'); if (pw) pw.textContent = inr(total);
+      $$('[name=pack]', f).forEach(function (r) { r.checked = +r.value === a; });
+    }
+    f.addEventListener('change', function (e) { if (e.target.name === 'pack') { amt.value = e.target.value; calc(); } });
+    amt.addEventListener('input', calc);
+    calc();
+  }
   function haptic() {
     var h = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Haptics;
     if (h) h.impact({ style: 'LIGHT' }).catch(function () {});
@@ -1137,6 +1183,7 @@
     icons();
     appShell();
     appPromo();
+    wallet();
     offlinePage();
     drawer();
     paintSaved();

@@ -2,6 +2,11 @@
 
 namespace App\Services\Store;
 
+use App\Services\Coins\CoinException;
+use App\Services\Coins\Pay as CoinPay;
+use App\Services\Coins\Settings as CoinSettings;
+use App\Services\Coins\Shop as CoinShop;
+use App\Services\Coins\Wallet;
 use App\Services\Customer\Phone;
 use App\Services\Customer\PincodeLookup;
 use App\Services\NotificationService;
@@ -51,10 +56,41 @@ final class Checkout
     public static function summary(?string $state = null): array
     {
         $lines = Cart::lines();
-        $totals = Cart::totals($lines);
+        $totals = self::withVouchers(Cart::totals($lines));
         $rows = Docs::taxRows(self::taxMode($state, $totals['tax_rate']), $totals['tax_rate'] ?: null, $totals['tax']);
 
         return ['lines' => $lines, 'totals' => $totals, 'tax_rows' => $rows, 'ready' => $totals['count'] > 0 && $totals['blocked'] === 0];
+    }
+
+    /**
+     * Bag totals after the coin-shop vouchers the customer applied (docs/coins.md): a discount
+     * voucher lowers the taxable value (GST is worked out again), a gift adds a free line.
+     *
+     * @param array<string,mixed> $totals Cart::totals()
+     * @return array<string,mixed> + voucher_discount, gifts, voucher_ids, voucher_skipped
+     */
+    public static function withVouchers(array $totals): array
+    {
+        $totals += ['voucher_discount' => 0.0, 'gifts' => [], 'voucher_ids' => [], 'voucher_skipped' => []];
+        $cid = (int) (Context::customer()['customer_id'] ?? 0);
+        if ($cid <= 0 || !CoinSettings::on()) {
+            return $totals;
+        }
+        $taxable = round($totals['subtotal'] - $totals['set_discount'], 2);
+        $fx = CoinShop::effect($cid, $taxable);
+        $totals['gifts'] = $fx['gifts'];
+        $totals['voucher_ids'] = $fx['ids'];
+        $totals['voucher_skipped'] = $fx['skipped'];
+        if ($fx['discount'] > 0) {
+            $taxable = round($taxable - $fx['discount'], 2);
+            $rate = (float) $totals['tax_rate'];
+            $totals['voucher_discount'] = $fx['discount'];
+            $totals['tax'] = $rate > 0 ? round($taxable * $rate / 100, 2) : 0.0;
+            $totals['total'] = round($taxable + $totals['tax'], 2);
+            $totals['advance'] = $totals['total'] > 0 ? \App\Services\Order\PaymentService::advance($totals['total']) : 0.0;
+        }
+
+        return $totals;
     }
 
     /** cgst_sgst inside the shop's state, igst outside, none without GST (= DocumentService::taxMode). */
@@ -195,8 +231,21 @@ final class Checkout
             'buyer_note' => $note !== '' ? $note : null,
             'channel_detail' => 'website',
         ];
-        if ($setDiscount > 0) { // the only discount a shop order carries: complete scenario sets, as line discounts on the parts
+        if ($setDiscount > 0) { // complete scenario sets, as line discounts on the parts
             $input['internal_note'] = $setNote;
+        }
+        // Coin-shop vouchers (docs/coins.md): ₹ off as the order discount, gifts as free lines.
+        $fx = self::withVouchers(Cart::totals($lines));
+        if ($fx['voucher_discount'] > 0) {
+            $input['discount_amount'] = number_format($fx['voucher_discount'], 2, '.', '');
+        }
+        foreach ($fx['gifts'] as $g) {
+            $input['items'][] = ['product_id' => $g['product_id'], 'variant_id' => $g['variant_id'], 'quantity' => $g['qty'], 'unit_price' => '0.00'];
+        }
+        if ($fx['voucher_ids']) {
+            $input['_vouchers'] = $fx['voucher_ids']; // ignored by OrderService; marked used once the order exists
+            $note = 'Coin vouchers: ' . implode(', ', array_merge($fx['voucher_discount'] > 0 ? ['−₹' . number_format($fx['voucher_discount'], 2)] : [], array_map(fn ($g) => 'gift ' . $g['title'], $fx['gifts'])));
+            $input['internal_note'] = trim(($input['internal_note'] ?? '') . ($setDiscount > 0 ? '; ' : '') . $note);
         }
         if ($savedAddress !== null) {
             $input['shipping_address_id'] = (string) $savedAddress['id'];
@@ -335,6 +384,7 @@ final class Checkout
             PayWindow::close($prev['token']);
             session()->forget(self::SESSION);
         }
+        self::useVouchers($input, $orderId);
         Context::reset();
         $o = DB::selectOne('SELECT order_number, public_token, grand_total, customer_name, customer_phone FROM orders WHERE id = ?', [$orderId]);
         NotificationService::notify('order.new', 'EMI request ' . $o['order_number'],
@@ -363,20 +413,108 @@ final class Checkout
         }
         $input['payment_method'] = $pay['method'];
         $input['_cart_id'] = (int) $cart['id']; // ignored by OrderService; lets staff trace the bag
+        $choice = $pay['method'] === 'cash' ? 'advance' : 'full';
 
         // A new window replaces this visitor's previous unsubmitted one (double click, "Try again").
         $prev = self::session();
         if ($prev !== null) {
             PayWindow::close($prev['token']);
+            if (($h = Wallet::holdFor((int) $prev['id'])) !== null) {
+                Wallet::release((int) $h['id']);
+            }
+        }
+
+        // Coins (docs/coins.md): they pay part of what is due now; all of it → no window at all.
+        $cid = (int) (Context::customer()['customer_id'] ?? 0);
+        $coins = ['coins' => 0, 'value' => 0.0];
+        if (!empty($in['use_coins']) && $cid > 0) {
+            try {
+                $q = OrderService::quote($input);
+            } catch (ValidationException $e) {
+                throw new ValidationException(['cart' => array_values(array_unique(array_merge(...array_values($e->errors()))))]);
+            }
+            $now = $choice === 'full' ? $q['grand_total'] : \App\Services\Order\PaymentService::advance($q['grand_total']);
+            $coins = CoinPay::plan($cid, $q['grand_total'], $now);
+            if ($coins['coins'] > 0 && \App\Services\Order\PaymentService::cents($coins['value']) >= \App\Services\Order\PaymentService::cents($now)) {
+                return self::payWithCoins($input, $cart, $cid, $coins);
+            }
         }
         try {
-            $a = PayWindow::forCheckout($input, $pay['method'] === 'cash' ? 'advance' : 'full', $ip, $ua, $pay['method'], $pay['rail']);
+            $a = PayWindow::forCheckout($input, $choice, $ip, $ua, $pay['method'], $pay['rail'], $coins['value']);
         } catch (ValidationException $e) {
             throw new ValidationException(['cart' => array_values(array_unique(array_merge(...array_values($e->errors()))))]);
         }
-        session()->put(self::SESSION, ['token' => (string) $a['public_token'], 'cart_id' => (int) $cart['id']]);
+        if ($coins['coins'] > 0 || !empty($input['_vouchers'])) {
+            try {
+                Wallet::hold($cid, $coins['coins'], $coins['value'], (int) $a['id'], date('Y-m-d H:i:s', strtotime((string) $a['expires_at']) + PayWindow::GRACE + 120), $input['_vouchers'] ?? []);
+            } catch (CoinException $e) {
+                PayWindow::close((string) $a['public_token']);
+                throw new PaymentException($e->getMessage());
+            }
+        }
+        session()->put(self::SESSION, ['token' => (string) $a['public_token'], 'cart_id' => (int) $cart['id'], 'id' => (int) $a['id']]);
 
         return $a;
+    }
+
+    /**
+     * Coins cover everything due now: create the order at once, paid (or its advance paid) in coins.
+     *
+     * @param array<string,mixed> $input @param array<string,mixed> $cart @param array{coins:int, value:float} $coins
+     * @return array{redirect: string, order_number: string, order_token: string}
+     */
+    private static function payWithCoins(array $input, array $cart, int $cid, array $coins): array
+    {
+        PayWindow::throttle('coins:' . $cid);
+        try {
+            $hold = Wallet::hold($cid, $coins['coins'], $coins['value'], null, date('Y-m-d H:i:s', time() + 300), $input['_vouchers'] ?? []);
+        } catch (CoinException $e) {
+            throw new PaymentException($e->getMessage());
+        }
+        $cartId = (int) $cart['id'];
+        try {
+            $orderId = DB::transaction(static function () use ($cartId, $input, $hold): int {
+                $id = OrderService::create($input, null, ['online' => true]);
+                if (DB::update("UPDATE carts SET status = 'converted', converted_order_id = ?, updated_at = ? WHERE id = ? AND status = 'active'", [$id, date('Y-m-d H:i:s'), $cartId]) !== 1) {
+                    throw new PaymentException('This bag was already ordered. Check your orders.');
+                }
+                if (Wallet::capture($hold, $id) <= 0) {
+                    throw new PaymentException('Your coin balance changed. Please check the amount again.');
+                }
+
+                return $id;
+            });
+        } catch (ValidationException $e) {
+            Wallet::release($hold);
+            throw new ValidationException(['cart' => array_values(array_unique(array_merge(...array_values($e->errors()))))]);
+        } catch (\Throwable $e) {
+            Wallet::release($hold);
+            throw $e;
+        }
+        CoinShop::clear();
+        Context::reset();
+        $o = DB::selectOne('SELECT order_number, public_token, grand_total, paid_amount, customer_name, customer_phone FROM orders WHERE id = ?', [$orderId]);
+        NotificationService::notify('order.new', 'New website order ' . $o['order_number'],
+            Money::inr($coins['value']) . ' paid with ' . Wallet::fmt($coins['coins']) . ' coins (no money to verify). ' . $o['customer_name'] . ' · ' . Phone::format((string) $o['customer_phone']),
+            route('admin.orders.show', ['id' => $orderId]), 'info', ['order_id' => $orderId]);
+        \App\Services\Push\OrderPush::placed($orderId, $coins['value']); // app push, never throws
+
+        return ['redirect' => (string) route('order.public', ['token' => $o['public_token']]), 'order_number' => (string) $o['order_number'], 'order_token' => (string) $o['public_token']];
+    }
+
+    /** Orders created without a window (EMI): mark the applied vouchers used. */
+    private static function useVouchers(array $input, int $orderId): void
+    {
+        $cid = (int) (Context::customer()['customer_id'] ?? 0);
+        if (empty($input['_vouchers']) || $cid <= 0) {
+            return;
+        }
+        try {
+            Wallet::capture(Wallet::hold($cid, 0, 0.0, null, date('Y-m-d H:i:s', time() + 300), $input['_vouchers']), $orderId);
+        } catch (\Throwable) {
+            // vouchers stay active; the order keeps its discount
+        }
+        CoinShop::clear();
     }
 
     /**
@@ -400,6 +538,7 @@ final class Checkout
             return ['ok' => false, 'message' => 'We received your payment details, but a stone in your order changed while you paid. Our team will call you to confirm — please don’t pay again.'];
         }
         Cart::convert((int) $s['cart_id'], (int) $a['order_id']);
+        CoinShop::clear();
         $o = DB::selectOne('SELECT order_number, public_token FROM orders WHERE id = ?', [(int) $a['order_id']]);
 
         return ['ok' => true, 'order_token' => (string) $o['public_token'], 'order_number' => (string) $o['order_number']];
@@ -420,6 +559,9 @@ final class Checkout
         $a = PayWindow::find($s['token']);
         if ($a === null || in_array($a['status'], ['expired', 'rejected'], true)) {
             session()->forget(self::SESSION);
+            if ($a !== null && ($h = Wallet::holdFor((int) $a['id'])) !== null) {
+                Wallet::release((int) $h['id']);
+            }
 
             return null;
         }
@@ -429,11 +571,11 @@ final class Checkout
         return self::finish($s['token']);
     }
 
-    /** @return array{token: string, cart_id: int}|null */
+    /** @return array{token: string, cart_id: int, id: int}|null */
     private static function session(): ?array
     {
         $s = session()->get(self::SESSION);
 
-        return is_array($s) && isset($s['token'], $s['cart_id']) && is_string($s['token']) ? ['token' => $s['token'], 'cart_id' => (int) $s['cart_id']] : null;
+        return is_array($s) && isset($s['token'], $s['cart_id']) && is_string($s['token']) ? ['token' => $s['token'], 'cart_id' => (int) $s['cart_id'], 'id' => (int) ($s['id'] ?? 0)] : null;
     }
 }

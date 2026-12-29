@@ -14,7 +14,7 @@ $url = static function (array $over = []) use ($tab, $q): string {
     return route('admin.payments') . ($p ? '?' . http_build_query($p) : '');
 };
 $orderLink = static fn($id, $num): string => $id ? '<a class="ord-no" href="' . e(route('admin.orders.show', ['id' => $id])) . '#payment"><b>' . e((string) $num) . '</b></a>' : '<span class="muted">No order</span>';
-$ctx = ['checkout' => 'Checkout', 'order' => 'Order page', 'invoice' => 'Invoice', 'request' => 'Pay link'];
+$ctx = ['checkout' => 'Checkout', 'order' => 'Order page', 'invoice' => 'Invoice', 'request' => 'Pay link', 'coins' => 'Buying coins'];
 $counts = ['verify' => (int) $kpi['verify']['n']];
 
 include __DIR__ . '/../partials/header.php';
@@ -69,7 +69,7 @@ include __DIR__ . '/../partials/header.php';
       <?php foreach ($rows as $a): ?>
         <tr>
           <td><b><?= $when($a['submitted_at'], 'j M, g:i a') ?></b><small class="block muted text-xs"><?= e((string) $a['attempt_number']) ?> · <?= e($ctx[$a['context']] ?? $a['context']) ?></small></td>
-          <td><?= $orderLink($a['order_id'], $a['order_number']) ?><?php if ($a['order_id']): ?><small class="block muted text-xs">Due <?= $inr($a['due_amount']) ?> of <?= $inr($a['grand_total']) ?></small><?php endif; ?></td>
+          <td><?php if ($a['context'] === 'coins'): $co = \App\Services\Coins\Purchases::forAttempt((int) $a['id']); ?><b><i data-lucide="coins" style="width:14px;vertical-align:-2px"></i> <?= e((string) ($co['number'] ?? 'Coins')) ?></b><small class="block muted text-xs"><?= $co ? number_format((int) $co['coins'] + (int) $co['bonus_coins']) . ' coins to add' : '' ?></small><?php else: ?><?= $orderLink($a['order_id'], $a['order_number']) ?><?php if ($a['order_id']): ?><small class="block muted text-xs">Due <?= $inr($a['due_amount']) ?> of <?= $inr($a['grand_total']) ?></small><?php endif; ?><?php endif; ?></td>
           <td><b><?= e((string) $a['payer_name']) ?></b><small class="block muted text-xs"><?= e(Phone::format((string) $a['customer_phone'])) ?></small></td>
           <td><?= $a['payer_reference'] ? '<span class="pm-utr">' . e((string) $a['payer_reference']) . '</span>' : '' ?><?= $a['proof_media_id'] ? ' <i data-lucide="image" class="ord-ch" title="Screenshot attached"></i>' : '' ?></td>
           <td class="r"><b><?= $inr($a['amount']) ?></b></td>

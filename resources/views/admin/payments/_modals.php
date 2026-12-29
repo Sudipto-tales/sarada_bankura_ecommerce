@@ -24,8 +24,11 @@ $accOpts = static function (array $types = ['upi', 'bank', 'cash'], bool $blank 
 };
 $methodOpts = '';
 foreach (PS::METHODS as $k => $l) {
-    $methodOpts .= '<option value="' . $k . '">' . e($l) . '</option>';
+    if ($k !== 'coins') { // coins are paid only by the customer at checkout
+        $methodOpts .= '<option value="' . $k . '">' . e($l) . '</option>';
+    }
 }
+$refundOpts = $methodOpts . (\App\Services\Coins\Settings::on() ? '<option value="coins">Coins (back to the customer’s wallet)</option>' : '');
 $nowLocal = date('Y-m-d\TH:i');
 ?>
 <!-- Verify a window submission -->
@@ -91,7 +94,7 @@ $nowLocal = date('Y-m-d\TH:i');
   <div class="stack">
     <div class="grid2">
       <div class="field"><label>Amount refunded *</label><input name="amount" inputmode="decimal" autocomplete="off"><div class="hint" data-f="maxhint"></div><div class="err" data-err="amount"></div></div>
-      <div class="field"><label>Sent by *</label><select name="method"><?= $methodOpts ?></select><div class="err" data-err="method"></div></div>
+      <div class="field"><label>Sent by *</label><select name="method"><?= $refundOpts ?></select><div class="err" data-err="method"></div></div>
     </div>
     <div class="grid2">
       <div class="field"><label>Sent from</label><select name="payment_account_id"><?= $accOpts() ?></select><div class="err" data-err="payment_account_id"></div></div>
@@ -182,11 +185,11 @@ $scripts = ($scripts ?? '') . '<script>window.PM=' . $pmCfg . ';</script>' . <<<
       vq('amount').textContent=a.amount_fmt;vq('payer').textContent=a.payer_name||'—';vq('utr').textContent=a.payer_reference||'— (screenshot only)';
       vq('copyutr').hidden=!a.payer_reference;vq('copyutr').onclick=function(){navigator.clipboard&&navigator.clipboard.writeText(a.payer_reference).then(function(){msToast('UTR copied')})};
       vq('when').textContent=a.submitted||'—';vq('account').textContent=a.account||'—';vq('ref').textContent=a.ref;
-      var o=vq('order');if(j.order){o.textContent='Order '+j.order.number+' · '+j.order.customer;o.href=j.order.url;o.hidden=false}else{o.textContent='No order — create one first';o.removeAttribute('href')}
+      var o=vq('order');if(j.order){o.textContent='Order '+j.order.number+' · '+j.order.customer;o.href=j.order.url;o.hidden=false}else if(j.coins){o.textContent='Buying coins · '+j.coins.number+' · '+j.coins.coins+' coins go to the wallet once verified';o.removeAttribute('href');o.hidden=false}else{o.textContent='No order — create one first';o.removeAttribute('href')}
       var p=vq('proof');p.hidden=!j.proof;if(j.proof){p.href=j.proof.url;vq('proofimg').hidden=!j.proof.image;if(j.proof.image)vq('proofimg').src=j.proof.thumb;vq('proofname').textContent=j.proof.image?'Open full screenshot':j.proof.name}
       vq('dupes').hidden=!j.duplicates.length;vq('dupelist').innerHTML=j.duplicates.map(function(d){return '<li>'+d.payment_number+' on order '+d.order_number+'</li>'}).join('');
       f.reset();f.received_at.value=a.submitted_local;if(a.account_id)f.payment_account_id.value=a.account_id;
-      f.dataset.verify=j.verify_url;f.dataset.reject=j.reject_url;vq('confirm').disabled=!j.order;
+      f.dataset.verify=j.verify_url;f.dataset.reject=j.reject_url;vq('confirm').disabled=!j.order&&!j.coins;
       vq('loading').hidden=true;vq('body').hidden=false;diff();if(window.lucide)lucide.createIcons();setTimeout(function(){f.amount.focus()},40);
     });
   }

@@ -31,6 +31,20 @@ if (!function_exists('store_url')) {
         return base_url('assets/' . ltrim($path, '/')) . $v;
     }
 
+    /** ₹10K · ₹1L · ₹10L · ₹1Cr (milestone chips). */
+    function store_inr_short(float|int $amount): string
+    {
+        $a = (float) $amount;
+        $f = static fn(float $n): string => rtrim(rtrim(number_format($n, 1, '.', ''), '0'), '.');
+
+        return '₹' . match (true) {
+            $a >= 1e7 => $f($a / 1e7) . 'Cr',
+            $a >= 1e5 => $f($a / 1e5) . 'L',
+            $a >= 1e3 => $f($a / 1e3) . 'K',
+            default => $f($a),
+        };
+    }
+
     /** ₹1,23,456 (no paise when the amount is whole). */
     function store_inr(float|int|string|null $amount): string
     {

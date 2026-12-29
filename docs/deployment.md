@@ -98,9 +98,10 @@ Without the catalogue seeders every bulk-import row fails (no product types, uni
 ```
 */15 * * * *  cd <DEPLOY_PATH>/current && <php83> vayu inventory:check --quiet
 */5  * * * *  cd <DEPLOY_PATH>/current && <php83> vayu payments:expire --quiet
+15   2 * * *  cd <DEPLOY_PATH>/current && <php83> vayu coins:expire --quiet
 ```
 
-On a VPS, `bin/install-cron.sh` adds both lines idempotently.
+On a VPS, `bin/install-cron.sh` adds these lines idempotently.
 
 ## PHP limits
 

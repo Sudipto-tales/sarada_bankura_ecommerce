@@ -7,14 +7,14 @@
  * @var string $context order | request | checkout
  * @var string $amount  amount shown before the window opens (₹…)
  * @var string|null $mode 'checkout' → posts $form, then $done
- * @var string|null $form CSS selector of the checkout form
+ * @var string|null $form CSS selector of the checkout form (or, without mode, a small form sent on open: buying coins)
  * @var string|null $done store.checkout.done URL
  */
 $mode ??= null;
 ?>
 <div class="fixed inset-0 z-[70] bg-ink/60 flex items-start justify-center overflow-auto px-3 py-6 sm:py-10" id="payWindow" hidden
   data-start="<?= e($start) ?>" data-context="<?= e($context) ?>" data-csrf="<?= e(csrf_token()) ?>"
-  <?php if ($mode === 'checkout'): ?>data-mode="checkout" data-form="<?= e((string) $form) ?>" data-done="<?= e((string) $done) ?>"<?php endif; ?>>
+  <?php if ($mode === 'checkout'): ?>data-mode="checkout" data-form="<?= e((string) $form) ?>" data-done="<?= e((string) $done) ?>"<?php elseif (!empty($form)): ?>data-form="<?= e((string) $form) ?>"<?php endif; ?>>
   <div class="w-full max-w-[540px] bg-white rounded-[28px] shadow-card overflow-hidden" role="dialog" aria-modal="true" aria-labelledby="pwTitle">
     <header class="flex items-center gap-3 px-6 py-4 bg-ink text-cream">
       <div class="flex-1 min-w-0"><p class="text-[11.5px] uppercase tracking-[.16em] text-cream/60" data-pw-ref>Payment</p><h2 id="pwTitle" class="font-display text-[26px] leading-tight">Pay <span data-pw-amount><?= e($amount) ?></span></h2></div>

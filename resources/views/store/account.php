@@ -44,6 +44,7 @@ $channel = static fn(array $o): string => $o['channel'] === 'online' ? 'Website'
       <a href="<?= e(store_url($k === 'orders' ? '/account' : '/account/' . $k)) ?>" class="shrink-0 flex items-center gap-2.5 px-4 h-11 rounded-2xl text-[14px] font-semibold <?= $on ? 'bg-ink text-cream' : 'hover:bg-cream' ?>"<?= $on ? ' aria-current="page"' : '' ?>><?= store_icon($icon) ?><?= e($label) ?></a>
       <?php endforeach; ?>
       <a href="<?= e(store_url('/saved')) ?>" class="shrink-0 flex items-center gap-2.5 px-4 h-11 rounded-2xl text-[14px] font-semibold hover:bg-cream"><?= store_icon('heart') ?>Saved</a>
+      <?php if (\App\Services\Coins\Settings::on()): ?><a href="<?= e(store_url('/wallet')) ?>" class="shrink-0 flex items-center gap-2.5 px-4 h-11 rounded-2xl text-[14px] font-semibold hover:bg-cream"><?= store_icon('wallet') ?>Wallet</a><?php endif; ?>
     </nav>
 
     <div class="min-w-0">

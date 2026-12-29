@@ -34,6 +34,11 @@ final class Ledger
         if ($a['status'] !== 'submitted') {
             throw new PaymentException('Payment ' . $a['attempt_number'] . ' is ' . $a['status'] . ' — only submitted payments can be verified.');
         }
+        if ($a['context'] === 'coins') { // a coin purchase: no order, the coins go to the wallet
+            $v = self::validateMoney($in, false);
+
+            return \App\Services\Coins\Purchases::verify($a, $v['amount'], $by);
+        }
         if (!$a['order_id']) {
             throw new PaymentException('This payment isn’t linked to an order yet. Create the order first, then record the payment on it.');
         }
@@ -99,8 +104,14 @@ final class Ledger
             if ($a['order_id']) {
                 PaymentService::syncOrder((int) $a['order_id']);
             }
+            if ($a['context'] === 'coins') {
+                \App\Services\Coins\Purchases::rejected((int) $a['id']);
+            }
         });
         NotificationService::markReadByKey('payment:submitted:' . $a['id']);
+        if ($a['context'] === 'coins') {
+            return;
+        }
         FlowNotifier::paymentRejected((int) $a['id']); // WhatsApp (Stage 7), no-op while dormant
     }
 
@@ -136,7 +147,7 @@ final class Ledger
         }
         $method = (string) ($in['method'] ?? '');
         $err = [];
-        if (!isset(PaymentService::METHODS[$method])) {
+        if (!isset(PaymentService::METHODS[$method]) || $method === 'coins') { // coins are paid only by the customer, at checkout
             $err['method'][] = 'Choose how the money was paid.';
         }
         try {
@@ -247,6 +258,10 @@ final class Ledger
         }
         $now = date('Y-m-d H:i:s');
 
+        if ($method === 'coins' && !\App\Services\Coins\Settings::ready()) {
+            throw new ValidationException(['method' => ['Coins aren’t set up.']]);
+        }
+
         return DB::transaction(static function () use ($order, $amount, $method, $acc, $when, $reason, $paymentId, $in, $by, $now): array {
             $number = DocumentNumber::next('refund');
             $rid = (int) DB::table('payment_refunds')->insertGetId([
@@ -265,6 +280,12 @@ final class Ledger
                 'created_at' => $now,
                 'updated_at' => $now,
             ]);
+            if ($method === 'coins') { // back to the customer's wallet, as coins (docs/coins.md)
+                $coins = \App\Services\Coins\Wallet::coinsForRefund((int) $order['id'], $amount);
+                $split = \App\Services\Coins\Wallet::refundSplit((int) $order['id'], $coins);
+                \App\Services\Coins\Wallet::refund((int) $order['customer_id'], $split['paid'], $split['promo'], ['order_id' => (int) $order['id'],
+                    'ref' => 'refund:' . $rid, 'note' => 'Refund ' . $number . ' · ' . $reason, 'by' => $by]);
+            }
             PaymentService::syncOrder((int) $order['id']);
 
             return ['refund_id' => $rid, 'refund_number' => $number];

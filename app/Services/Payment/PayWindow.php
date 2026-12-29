@@ -29,7 +29,7 @@ final class PayWindow
     public const BANK_SECONDS = 1800;    // netbanking: adding a new payee is slow
     public const GRACE = 30;             // slow uploads still accepted this long after expiry
     public const UPI_LIMIT = 100000;     // above this, point to bank transfer
-    public const CONTEXTS = ['checkout', 'order', 'invoice', 'request'];
+    public const CONTEXTS = ['checkout', 'order', 'invoice', 'request', 'coins'];
     public const STATUSES = ['open' => 'Open', 'submitted' => 'To verify', 'expired' => 'Expired', 'verified' => 'Verified', 'rejected' => 'Rejected'];
     private const OPENS_PER_HOUR = 12;
 
@@ -81,11 +81,12 @@ final class PayWindow
      * amount, and hold the input on the attempt. No order exists yet.
      * $orderInput must be built by server code (cart → OrderService::create input), never raw POST.
      * $method = what the customer chose (PaymentMethods), $rail = upi | netbanking (null = first ready).
+     * $less = ₹ paid with coins (docs/coins.md), taken off what is due now; Coins\Wallet holds them.
      *
      * @param array<string,mixed> $orderInput
      * @return array<string,mixed> attempt row
      */
-    public static function forCheckout(array $orderInput, string $choice, ?string $ip = null, ?string $ua = null, ?string $method = null, ?string $rail = null): array
+    public static function forCheckout(array $orderInput, string $choice, ?string $ip = null, ?string $ua = null, ?string $method = null, ?string $rail = null, float $less = 0.0): array
     {
         self::expireStale();
         $account = self::account($rail);
@@ -94,6 +95,10 @@ final class PayWindow
             throw new PaymentException('Your cart total is zero.');
         }
         $choice = $choice === 'full' ? 'full' : 'advance';
+        $amount = (PaymentService::cents($choice === 'full' ? $q['grand_total'] : PaymentService::advance($q['grand_total'])) - PaymentService::cents($less)) / 100;
+        if ($amount <= 0) {
+            throw new PaymentException('Nothing is left to pay online.');
+        }
         self::throttle('checkout:' . $ip);
 
         return self::create([
@@ -104,9 +109,33 @@ final class PayWindow
             'customer_phone' => $q['customer_phone'],
             'pay_choice' => $choice,
             'payment_method' => $method,
-            'amount' => $choice === 'full' ? $q['grand_total'] : PaymentService::advance($q['grand_total']),
+            'amount' => $amount,
             'payment_account_id' => (int) $account['id'],
             'cart_snapshot' => json_encode($orderInput, JSON_UNESCAPED_UNICODE),
+            'ip' => $ip, 'user_agent' => $ua,
+        ]);
+    }
+
+    /**
+     * Buying coins (Coins\Purchases): no order; the attempt belongs to a coin_orders row.
+     *
+     * @return array<string,mixed> attempt row
+     */
+    public static function forCoins(int $coinOrderId, int $customerId, string $name, ?string $phone, float $amount, ?string $ip = null, ?string $ua = null): array
+    {
+        $account = self::account();
+        self::throttle('coins:' . $customerId . ':' . $ip);
+
+        return self::create([
+            'context' => 'coins',
+            'order_id' => null,
+            'customer_id' => $customerId,
+            'customer_name' => $name,
+            'customer_phone' => $phone,
+            'pay_choice' => 'full',
+            'amount' => $amount,
+            'payment_account_id' => (int) $account['id'],
+            'cart_snapshot' => json_encode(['coin_order_id' => $coinOrderId]),
             'ip' => $ip, 'user_agent' => $ua,
         ]);
     }
@@ -199,6 +228,15 @@ final class PayWindow
         }
 
         $a = self::find($token);
+        if ($a['context'] === 'coins') {
+            \App\Services\Coins\Purchases::submitted($a);
+
+            return self::withOrder($a);
+        }
+        // Coins / coin-shop vouchers held for this checkout are spent now that the order exists.
+        if ($a['context'] === 'checkout' && $a['order_id'] && ($hold = \App\Services\Coins\Wallet::holdFor((int) $a['id'])) !== null) {
+            \App\Services\Coins\Wallet::capture((int) $hold['id'], (int) $a['order_id']);
+        }
         $order = $a['order_id'] ? DB::selectOne('SELECT id, order_number FROM orders WHERE id = ?', [(int) $a['order_id']]) : null;
         $who = $name . ($a['customer_phone'] ? ' · ' . Phone::format((string) $a['customer_phone']) : '');
         if ($a['context'] === 'checkout' && $order) {
