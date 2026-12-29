@@ -1,7 +1,7 @@
 /* Maa Sarada storefront — small progressive enhancements (docs/storefront.md §2).
    Every page works without this file: links and forms do the real work.
    Holds: icons, mobile drawer, toasts, saved hearts (guest list in localStorage until S5),
-   the home page's slider / finder / collection tabs / spotlight calculator (S1), and the shop
+   the home page's slider / collection tabs / spotlight calculator (S1), and the shop
    filters + product page variant picker, gallery and totals (S2). */
 (function () {
   'use strict';
@@ -132,9 +132,8 @@
     var btn = e.target.closest && e.target.closest('[data-save]');
     if (!btn) return;
     e.preventDefault();
-    var on = saved.toggle(btn.getAttribute('data-save'));
+    saved.toggle(btn.getAttribute("data-save")); // the filled heart is the feedback, no toast
     paintSaved();
-    toast(on ? (acct ? 'Saved to your account' : 'Saved on this device — sign in to keep it on any device') : 'Removed from your shortlist');
   });
 
   /* ---------- mobile drawer ---------- */
@@ -157,10 +156,10 @@
     function go(i) {
       cur = (i + slides.length) % slides.length; var s = slides[cur];
       imgs.forEach(function (el, k) { el.classList.toggle('on', k === cur); });
-      dots.forEach(function (b, k) { b.className = 'h-1.5 rounded-full transition-all ' + (k === cur ? 'w-8 bg-cream' : 'w-3 bg-cream/35'); });
+      dots.forEach(function (b, k) { b.className = 'h-1.5 rounded-full transition-all ' + (k === cur ? 'w-8 bg-white' : 'w-3 bg-white/40'); });
       $('#slideKicker').textContent = s.kicker;
       var h = $('#slideTitle'); h.textContent = '';
-      String(s.title).split('\n').forEach(function (line, k) { if (k) h.appendChild(document.createElement('br')); h.appendChild(document.createTextNode(line)); });
+      String(s.title).split('\n').forEach(function (line, k) { if (k) { h.appendChild(document.createElement('br')); var a = document.createElement('span'); a.className = 'accent'; a.textContent = line; h.appendChild(a); } else h.appendChild(document.createTextNode(line)); });
       $('#slideCopy').textContent = s.copy;
       $('#slideCta').setAttribute('href', s.href); $('#slideCtaText').textContent = s.cta;
       restart();
@@ -171,56 +170,6 @@
     if (p) p.addEventListener('click', function () { go(cur - 1); });
     if (n) n.addEventListener('click', function () { go(cur + 1); });
     restart();
-  }
-
-  /* ---------- home: stone finder (where → room → colour), live match count ---------- */
-  function finder(data) {
-    var f = $('#finder'); if (!f) return;
-    var m = (data && data.matches) || { cat: {}, colour: {} };
-    function selected() {
-      var room = f.querySelector('input[data-room]:checked'), space = f.querySelector('input[data-space]:checked');
-      return { space: space, room: room };
-    }
-    function count() {
-      var s = selected(), id = s.room ? s.room.getAttribute('data-room') : (s.space ? s.space.getAttribute('data-space') : null);
-      var ids = (id && m.cat[id]) ? m.cat[id].slice() : [];
-      var colours = $$('input[data-colour]:checked', f).map(function (i) { return i.value; });
-      if (colours.length) {
-        var allowed = {};
-        colours.forEach(function (c) { (m.colour[c] || []).forEach(function (pid) { allowed[pid] = 1; }); });
-        ids = ids.filter(function (pid) { return allowed[pid]; });
-      }
-      $('#finderCount').textContent = ids.length;
-    }
-    f.addEventListener('change', function (e) {
-      var t = e.target;
-      if (t.hasAttribute('data-space')) {
-        var sid = t.getAttribute('data-space');
-        $$('#fRoom [data-parent]').forEach(function (l) {
-          var show = l.getAttribute('data-parent') === sid; l.hidden = !show;
-        });
-      }
-      if (t.hasAttribute('data-room')) {
-        // a room replaces its space in the same "cat" radio group; keep the space highlighted visually
-        var parent = t.closest('[data-parent]').getAttribute('data-parent');
-        var sp = f.querySelector('input[data-space="' + parent + '"]');
-        $$('input[data-space]', f).forEach(function (i) { i.nextElementSibling.classList.toggle('!bg-ink', i === sp); i.nextElementSibling.classList.toggle('!text-cream', i === sp); });
-      } else if (t.hasAttribute('data-space')) {
-        $$('input[data-space]', f).forEach(function (i) { i.nextElementSibling.classList.remove('!bg-ink', '!text-cream'); });
-      }
-      count();
-    });
-    f.addEventListener('submit', function (e) {
-      // Pretty URL: /shop/{space}[/{room}] ?attr[colour][]=…
-      var s = selected(); if (!s.space && !s.room) return;
-      e.preventDefault();
-      var spaceInput = s.room ? f.querySelector('input[data-space="' + s.room.closest('[data-parent]').getAttribute('data-parent') + '"]') : s.space;
-      var path = '/shop/' + encodeURIComponent(spaceInput.value) + (s.room ? '/' + encodeURIComponent(s.room.value) : '');
-      var q = $$('input[data-colour]:checked', f).map(function (i) { return 'attr[colour][]=' + encodeURIComponent(i.value); }).join('&');
-      var base = f.getAttribute('action').replace(/\/shop$/, '');
-      location.href = base + path + (q ? '?' + q : '');
-    });
-    count();
   }
 
   /* ---------- home: collection tabs (server rendered all cards; tabs only hide) ---------- */
@@ -451,7 +400,9 @@
     /* totals */
     function totals() {
       if (!qtyIn) return;
-      var q = Math.max(0, parseFloat(qtyIn.value) || 0);
+      // once this option is in the cart the buy bar shows the cart line: price × cart qty
+      var bf = $('#buyForm'), inCart = isAddForm(bf) ? cartLines[lineKey(bf)] : null;
+      var q = inCart ? inCart.qty : Math.max(0, parseFloat(qtyIn.value) || 0);
       var line = Math.round(price * q * 100) / 100, gst = Math.round(line * d.gst) / 100;
       setText('[data-line]', inr(line, true));
       setText('[data-gst]', inr(gst, true));
@@ -473,6 +424,7 @@
       qtyIn.addEventListener('change', function () { qtyIn.value = num(clampQty(parseFloat(qtyIn.value) || 0)); totals(); });
     }
 
+    document.addEventListener('ms:cart', totals);
     /* room calculator: area + 8% → qty in the selling unit (boxes when the unit is a pack) */
     var cl = $('[data-calc=l]'), cw = $('[data-calc=w]'), cout = $('[data-calc-out]');
     function calc() {
@@ -589,8 +541,96 @@
   }
 
   /* ---------- S3 bag: add-to-bag forms via fetch (plain post without JS) ---------- */
-  function setBagCount(n) {
+  function setBagCount(n, thumbs, lines) {
     $$('[data-count=bag]').forEach(function (b) { b.textContent = n; b.classList.toggle('hidden', !n); b.classList.toggle('grid', !!n); });
+    cartPill(n, thumbs);
+    if (lines) { cartLines = lines; steppers(); }
+  }
+
+  /* ---------- − qty + steppers: an "Add" button turns into one once its stone is in the cart ---------- */
+  var cartLines = {};
+  try { cartLines = JSON.parse(($('#cart-lines') || {}).textContent || '{}') || {}; } catch (e) { cartLines = {}; }
+  var SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" aria-hidden="true"><path d="';
+  function qnum(x) { return String(Math.round(x * 1000) / 1000); }
+  function isAddForm(f) { return f && f.tagName === 'FORM' && /\/cart\/add$/.test(f.getAttribute('action') || ''); }
+  function addButtons(f) { // the "Add" buttons of a form, never "Buy now" or one marked data-no-stepper (product buy box)
+    return $$('button', f).concat(f.id ? $$('button[form="' + f.id + '"]') : []).filter(function (b) {
+      return b.name !== 'next' && b.type !== 'button' && !b.closest('.qstep') && !b.hasAttribute('data-no-stepper');
+    });
+  }
+  function lineKey(f) {
+    var p = f.querySelector('[name=product_id]'), v = f.querySelector('[name=variant_id]');
+    return p ? p.value + ':' + ((v && +v.value) || 0) : '';
+  }
+  function steppers() {
+    $$('form').forEach(function (f) {
+      if (!isAddForm(f)) return;
+      var key = lineKey(f), l = cartLines[key];
+      addButtons(f).forEach(function (b) {
+        var st = b.nextElementSibling && b.nextElementSibling.classList.contains('qstep') ? b.nextElementSibling : null;
+        if (!l) { b.hidden = false; if (st) st.hidden = true; return; }
+        if (!st) {
+          st = document.createElement('div'); st.className = 'qstep'; st.setAttribute('role', 'group'); st.setAttribute('aria-label', 'Quantity in your cart');
+          st.innerHTML = '<button type="button" data-qs="-1" aria-label="One less">' + SVG + 'M5 12h14"/></svg></button>'
+            + '<input type="number" inputmode="decimal" min="0" step="any" aria-label="Quantity"><button type="button" data-qs="1" aria-label="One more">' + SVG + 'M5 12h14M12 5v14"/></svg></button>';
+          if (b.offsetWidth) st.style.minWidth = b.offsetWidth + 'px';
+          st.setAttribute('data-url', f.action.replace(/\/add$/, '/update'));
+          b.parentNode.insertBefore(st, b.nextSibling);
+        }
+        st.setAttribute('data-key', key);
+        var inp = $('input', st); if (document.activeElement !== inp) inp.value = qnum(l.qty);
+        b.hidden = true; st.hidden = false;
+      });
+    });
+    try { document.dispatchEvent(new CustomEvent('ms:cart')); } catch (e) { /* old WebView */ }
+  }
+  function stepperClicks() {
+    var meta = $('meta[name=csrf-token]');
+    function send(st, q) {
+      var l = cartLines[st.getAttribute('data-key')], inp = $('input', st);
+      if (!l || st.classList.contains('busy') || !window.fetch) return;
+      if (q < Math.max(l.min || 0, l.step || 1) - 1e-9) q = 0; // below the minimum → take it out
+      if (Math.abs(q - l.qty) < 1e-9) { inp.value = qnum(l.qty); return; }
+      st.classList.add('busy'); inp.value = qnum(q);
+      var fd = new FormData(); fd.append('line', l.line); fd.append('qty', q); if (meta) fd.append('_token', meta.content);
+      fetch(st.getAttribute('data-url'), { method: 'POST', body: fd, credentials: 'same-origin',
+        headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': meta ? meta.content : '' } })
+        .then(function (r) { return r.json(); })
+        .then(function (d) {
+          st.classList.remove('busy');
+          setBagCount(d.count, d.thumbs, d.lines || {});
+          if (!d.ok) toast(d.message); // success is silent: the stepper / pill show it
+        })
+        .catch(function () { st.classList.remove('busy'); inp.value = qnum(l.qty); toast('Could not update your cart. Please try again.'); });
+    }
+    document.addEventListener('change', function (e) {
+      var inp = e.target.closest && e.target.closest('.qstep input');
+      if (inp) { send(inp.closest('.qstep'), Math.max(0, parseFloat(inp.value) || 0)); return; }
+      setTimeout(steppers, 0); // product page: another option picked
+    });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.closest && e.target.closest('.qstep input')) { e.preventDefault(); e.target.blur(); } });
+    document.addEventListener('click', function (e) {
+      var b = e.target.closest('.qstep [data-qs]'); if (!b) return;
+      var st = b.closest('.qstep'), l = cartLines[st.getAttribute('data-key')]; if (!l) return;
+      send(st, Math.round((l.qty + (+b.getAttribute('data-qs')) * (l.step || 1)) * 1000) / 1000);
+    });
+  }
+
+  /* Floating "View cart" pill (partials/cart-pill.php): count, up to 3 photos, a small pop when it grows. */
+  function cartPill(n, thumbs) {
+    var p = $('#cartPill'); if (!p) return;
+    var grew = n > (+p.getAttribute("data-n") || 0);
+    var label = n + ' item' + (n === 1 ? '' : 's');
+    p.setAttribute('data-n', n); p.setAttribute('aria-label', 'View cart, ' + label);
+    var c = $('[data-cp-count]', p); if (c) c.textContent = label;
+    if (thumbs && thumbs.length) {
+      var box = $('.cp-thumbs', p); box.innerHTML = '';
+      thumbs.slice(0, 3).forEach(function (src) {
+        var im = document.createElement('img'); im.src = src; im.alt = ''; im.width = 40; im.height = 40; box.appendChild(im);
+      });
+    }
+    p.hidden = !n;
+    if (grew && !reduceMotion) { p.classList.remove('cp-bump'); void p.offsetWidth; p.classList.add('cp-bump'); }
   }
   function cartForms() {
     var meta = $('meta[name=csrf-token]');
@@ -605,7 +645,7 @@
       fetch(f.action, { method: 'POST', body: new FormData(f), credentials: 'same-origin',
         headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': meta ? meta.content : '' } })
         .then(function (r) { return r.json().catch(function () { return { ok: false, message: 'Something went wrong. Please try again.' }; }); })
-        .then(function (d) { if (d.ok) setBagCount(d.count); toast(d.message); })
+        .then(function (d) { if (d.ok) setBagCount(d.count, d.thumbs, d.lines); else toast(d.message); }) // no toast on success
         .catch(function () { f.submit(); })
         .then(function () { btns.forEach(function (b) { b.disabled = false; }); });
     });
@@ -1102,14 +1142,16 @@
     paintSaved();
     inbox();
     var flash = []; try { flash = JSON.parse(($('#store-flash') || {}).textContent || '[]'); } catch (e) { /* ignore */ }
-    if (flash.length) toast(flash.map(function (f) { return f.message; }).join(' · '));
+    // Only problems get a toast; success messages (added, updated, saved…) stay silent (owner, 2026-12-30).
+    var issues = flash.filter(function (f) { return f.type !== 'success'; });
+    if (issues.length) toast(issues.map(function (f) { return f.message; }).join(' · '));
     var home = null; try { home = JSON.parse(($('#home-data') || {}).textContent || 'null'); } catch (e) { /* ignore */ }
-    if (home) { slider(home); finder(home); tabs(); spotlight(); }
+    if (home) { slider(home); tabs(); spotlight(); }
     jsOnly();
     shop();
     var pd = null; try { pd = JSON.parse(($('#product-data') || {}).textContent || 'null'); } catch (e) { /* ignore */ }
     if (pd) product(pd);
-    cartForms(); cartPage(); savedPage(); checkoutPage(); authForms(); addressForm();
+    cartForms(); steppers(); stepperClicks(); cartPage(); savedPage(); checkoutPage(); authForms(); addressForm();
     $$('[data-copy-link]').forEach(function (b) {
       b.hidden = false;
       b.addEventListener('click', function () {

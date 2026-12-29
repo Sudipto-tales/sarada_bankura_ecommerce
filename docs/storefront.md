@@ -146,10 +146,29 @@ New tables: `carts`, `cart_items`, `customer_saved_items`, `enquiries`, `custome
 ## Assets
 
 `tailwind.store.config.js` + `resources/css/store.css` → `public/assets/css/store.css` (built by
-`bin/build-css.sh` with the admin CSS). Palette cream / ink / teal `#1E6E74` / copper, Fraunces +
-Manrope, Lucide 0.544.0 — all vendored under `public/assets/vendor/`. `store.css` has
+`bin/build-css.sh` with the admin CSS). Palette cream / ink / teal `#1E6E74` / copper, Instrument
+Sans (body + headings) with Instrument Serif italic for one `.accent` word per heading (`.sec-kicker` +
+`.sec-title` on the home page), Lucide 0.544.0 — all vendored under `public/assets/vendor/`. `store.css` has
 `[hidden]{display:none!important}` because Tailwind display classes beat the `hidden` attribute.
 JS: `public/assets/js/store.js` (+ `pay-window.js`).
+
+Floating "View cart" pill (`partials/cart-pill.php`, rendered from `app-shell.php`): up to 3 photos from
+`Cart::peek()` + item count, above the tab bar / product buy bar on phones and the app, bottom-right on
+desktop. Hidden when the cart is empty, on Cart / Checkout / Sign-in (`'cartpill' => false` page flag)
+and while the keyboard is open. Cart JSON replies carry `thumbs`, so `store.js` `cartPill()` updates it
+after add / update / remove. Once a stone is in the cart, its "Add" buttons (cards, product buy bar
+and buy box, never "Buy now") turn into a − qty + stepper (`store.js` `steppers()`), fed by `#cart-lines`
+(product:variant → line, qty, step, min) and posting to `/cart/update` (below the minimum = remove).
+The pill shows the latest 3 different products, newest on top. The stepper number can be typed. Product page (2026-12-29): no
+quantity box (hidden `#qty` = default amount), price right after the title, the short description moved
+into "About this stone", "Add to cart" + "Buy now" side by side at every width (the buy box "Add to cart" never turns
+into a stepper, `data-no-stepper`); the mobile buy bar has Add / the stepper only (no Buy now), and its total is price × cart qty once the option is in the cart. Product cards are compact and photo-first: below the photo only a
+1-line title (ellipsis), the price with the action (+ Cart / stepper / Enquire…) on its right, and one
+small line under the price: M.R.P struck through · price per sq ft (boxes). The "% off" badge sits on the
+photo, top-left, under the first tag (or alone when there is no tag); card grids go 2→3→4→5→6 columns. Home "Shop by
+space" is a row of Amazon-style boxes (2×2 rooms each, "By origin" fills a short row); the hero is
+unchanged. The home hero has no stone finder
+(removed 2026-12-29).
 
 ## S6 — still to do
 

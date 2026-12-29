@@ -127,11 +127,11 @@ $crumbs = array_values(array_filter([
         <?php if (($attrMap['stone_type'] ?? '') !== '' || ($attrMap['origin'] ?? '') !== ''): ?><span class="text-ink-500"><?= e(implode(' · ', array_filter([$attrMap['stone_type'] ?? '', $attrMap['origin'] ?? '']))) ?></span><?php endif; ?>
       </div>
       <?php $intro = $setMode && $set['description'] !== '' ? $set['description'] : $p['short']; ?>
-      <?php if ($intro !== ''): ?><p class="mt-4 text-ink-500 text-[15.5px] leading-relaxed"><?= e($intro) ?></p><?php endif; ?>
-      <?= $set ? store_partial('scenario-pick', ['set' => $set]) : '' ?>
+      <?php /* the short description lives in "About this stone" below; price comes straight after the title */ ?>
 
       <?php if ($p['status'] === 'coming_soon'): ?>
       <!-- ---- coming soon: notify me ---- -->
+      <?= $set ? store_partial('scenario-pick', ['set' => $set]) : '' ?>
       <div id="enquire" class="mt-6 rounded-[24px] bg-ink text-cream p-6 scroll-mt-28">
         <p class="text-[12px] uppercase tracking-[.16em] text-cream/60">Coming soon</p>
         <p class="font-display text-[26px] mt-1"><?= $p['show_price'] && $price > 0 ? 'Expected from ' . e(store_inr($price)) . ' / ' . e($unit) : 'Price at launch' ?></p>
@@ -142,6 +142,7 @@ $crumbs = array_values(array_filter([
 
       <?php elseif (!$p['show_price'] || $price <= 0): ?>
       <!-- ---- enquiry only / price on request ---- -->
+      <?= $set ? store_partial('scenario-pick', ['set' => $set]) : '' ?>
       <div id="enquire" class="mt-6 rounded-[24px] bg-white border border-ink/5 p-6 scroll-mt-28">
         <p class="text-[12px] uppercase tracking-[.16em] text-ink-400"><?= $p['is_enquiry_only'] ? 'Enquiry only' : 'Price on request' ?></p>
         <p class="font-display text-[26px] mt-1"><?= $p['is_enquiry_only'] ? 'Quoted for your project' : 'Ask for today’s rate' ?></p>
@@ -152,7 +153,7 @@ $crumbs = array_values(array_filter([
 
       <?php else: ?>
       <!-- ---- buyable ---- -->
-      <div class="mt-6 flex flex-wrap items-end gap-x-3 gap-y-1">
+      <div class="mt-4 flex flex-wrap items-end gap-x-3 gap-y-1">
         <b class="font-display text-[42px] leading-none font-normal" data-price><?= e(store_inr($price)) ?></b><span class="text-ink-500 pb-1"><?= $setMode ? '/ set of ' . (int) $set['part_count'] . ' boxes' : '/ <span data-unit>' . e($unit) . '</span>' ?></span>
         <span data-compare-wrap class="contents"<?= $compare ? '' : ' hidden' ?>><del class="text-ink-300 pb-1" data-compare><?= $compare ? e(store_inr($compare)) : '' ?></del><span class="pb-1 text-[13px] font-bold text-copper bg-copper-50 px-2 py-0.5 rounded-md"><?php if ($setMode): ?>Save <?= e(store_inr($set['save'])) ?><?php else: ?><span data-off><?= (int) $off ?></span>% off<?php endif; ?></span></span>
       </div>
@@ -161,6 +162,7 @@ $crumbs = array_values(array_filter([
         <?php if ($setMode): ?>1 box of each part<?= $setArea > 0 ? ' · covers ' . e($num($setArea)) . ' ' . e((string) ($set['parts'][0]['pack_unit'] ?? '')) : '' ?> · <?php endif; ?>
         <?= $gstLine ? 'GST ' . e($num($gst_rate)) . '% added at checkout' : 'Price includes GST' ?> · Delivery included
       </p>
+      <?= $set ? store_partial('scenario-pick', ['set' => $set]) : '' ?>
       <?php if ($set): ?>
       <div class="mt-4 rounded-2xl border border-ink/10 bg-white px-4 py-3 text-[13.5px]">
         <p class="font-semibold mb-1"><?= $setMode ? 'What you get in one set' : 'What is in this box' ?></p>
@@ -200,31 +202,11 @@ $crumbs = array_values(array_filter([
       </noscript>
       <?php endif; ?>
 
-      <?php if ($cart): ?><form id="buyForm" method="post" action="<?= e((string) route($setMode ? 'store.cart.add-set' : 'store.cart.add')) ?>" class="mt-6 rounded-[24px] bg-white border border-ink/5 p-5">
-      <?php else: ?><div id="buyForm" class="mt-6 rounded-[24px] bg-white border border-ink/5 p-5"><?php endif; ?>
+      <?php /* No quantity box: "Add" puts the default amount in the cart, then the − qty + stepper takes over. */ ?>
+      <?php if ($cart): ?><form id="buyForm" method="post" action="<?= e((string) route($setMode ? 'store.cart.add-set' : 'store.cart.add')) ?>">
+      <?php else: ?><div id="buyForm" hidden><?php endif; ?>
         <?php if ($cart): ?><?= csrf_field() ?><?php if ($setMode): ?><input type="hidden" name="set_id" value="<?= (int) $set['id'] ?>"><?php endif; ?><input type="hidden" name="product_id" value="<?= (int) $p['id'] ?>"><input type="hidden" name="variant_id" value="<?= (int) ($v['id'] ?? 0) ?>" data-variant-input><?php endif; ?>
-        <div class="flex flex-wrap items-end gap-4 justify-between">
-          <div><label for="qty" class="lbl">Quantity (<span data-unit><?= e($setMode ? 'sets' : $unit) ?></span>)</label>
-            <div class="flex items-center h-12 rounded-full border border-ink/15 bg-cream-50 w-fit">
-              <button type="button" class="w-12 h-12 grid place-items-center" data-qty="-1" aria-label="Less"><?= store_icon('minus') ?></button>
-              <input id="qty" name="qty" type="number" min="<?= e($num($minQty ?? $step)) ?>" step="<?= e($num($step)) ?>" value="<?= e($num($qty)) ?>" inputmode="decimal" class="w-20 text-center bg-transparent font-semibold outline-none" aria-describedby="qtyHelp">
-              <button type="button" class="w-12 h-12 grid place-items-center" data-qty="1" aria-label="More"><?= store_icon('plus') ?></button>
-            </div>
-            <p id="qtyHelp" class="text-[11.5px] text-ink-400 mt-1" data-min-help<?= $minQty ? '' : ' hidden' ?>>Minimum <span data-min><?= e($num($minQty ?? 0)) ?></span> <?= e($unit) ?></p>
-            <p class="text-[12px] text-ink-500 mt-1" data-box-note<?= $pieces ? '' : ' hidden' ?>><?php if ($pieces): ?>= <?= e($num($qty * $pieces)) ?> pieces · <?= e($num(round($qty * (float) $packQty, 2))) ?> sq ft<?php endif; ?></p>
-          </div>
-          <div class="text-right"><p class="text-[12px] text-ink-400">Line total</p><p class="font-display text-[26px] leading-tight" data-line><?= e(store_inr($line)) ?></p>
-            <p class="text-[12px] text-ink-400"><?php if ($gstLine): ?>+ GST <span data-gst><?= e(store_inr($gst)) ?></span><?php endif; ?><?php if (isset($payMethods['cash'])): ?><?= $gstLine ? ' · ' : '' ?><?= e($num($advance_percent)) ?>% to book with cash <span data-advance><?= e(store_inr($advance)) ?></span><?php endif; ?></p></div>
-        </div>
-        <details class="mt-4" data-js-only hidden>
-          <summary class="cursor-pointer list-none text-[13.5px] font-semibold text-teal flex items-center gap-1.5"><?= store_icon('ruler') ?> Not sure how much? Work it out from your room</summary>
-          <div class="mt-3 grid grid-cols-3 gap-2 items-end">
-            <label><span class="text-[12px] text-ink-500">Length (ft)</span><input data-calc="l" type="number" min="0" step="any" value="15" class="field !h-10"></label>
-            <label><span class="text-[12px] text-ink-500">Width (ft)</span><input data-calc="w" type="number" min="0" step="any" value="12" class="field !h-10"></label>
-            <button type="button" data-calc-use class="btn btn-dark !h-10 !px-3 text-[13px]">Use</button>
-          </div>
-          <p class="mt-2 text-[12.5px] text-ink-500" data-calc-out></p>
-        </details>
+        <input id="qty" name="qty" type="hidden" min="<?= e($num($minQty ?? $step)) ?>" step="<?= e($num($step)) ?>" value="<?= e($num($qty)) ?>">
       <?= $cart ? '</form>' : '</div>' ?>
 
       <?php if ($set): ?>
@@ -236,16 +218,16 @@ $crumbs = array_values(array_filter([
       <?php if ($out): ?><p class="mt-4 text-[13px] text-ink-500 flex items-center gap-1.5"><?= store_icon('package-search') ?> Made to order — we’ll confirm the dispatch date when you order.</p><?php endif; ?>
       <?php endif; ?>
 
-      <div class="mt-5 grid sm:grid-cols-2 gap-3">
+      <div class="mt-6 grid grid-cols-2 gap-3">
         <?php if ($setBlocked): $waBack = store_wa_link('Hi, please tell me when ' . $set['name'] . ($setMode ? ' (full set)' : ' Part ' . $set['here']['no']) . ' is back in stock'); ?>
-          <?php if ($waBack !== ''): ?><a href="<?= e($waBack) ?>" rel="noopener" class="btn btn-dark sm:col-span-2"><?= store_icon('bell') ?> Notify me when it is back</a><?php endif; ?>
+          <?php if ($waBack !== ''): ?><a href="<?= e($waBack) ?>" rel="noopener" class="btn btn-dark col-span-2"><?= store_icon('bell') ?> Notify me when it is back</a><?php endif; ?>
         <?php elseif ($cart): ?>
-          <button form="buyForm" class="btn btn-dark" data-add><?= store_icon('shopping-bag') ?> <?= $set ? ($setMode ? 'Add full set to bag' : 'Add Part ' . (int) $set['here']['no'] . ' to bag') : 'Add to bag' ?></button>
-          <button form="buyForm" name="next" value="checkout" class="btn btn-copper">Buy now <?= store_icon('arrow-right') ?></button>
+          <button form="buyForm" class="btn btn-dark !px-3 min-w-0" data-add data-no-stepper><?= store_icon('shopping-cart') ?> <span class="truncate"><?= $set ? ($setMode ? 'Add full set' : 'Add Part ' . (int) $set['here']['no']) : 'Add to cart' ?></span></button>
+          <button form="buyForm" name="next" value="checkout" class="btn btn-copper !px-3">Buy now <?= store_icon('arrow-right') ?></button>
         <?php else: ?>
-          <a href="#enquire" class="btn btn-dark"><?= store_icon('send') ?> Request this stone</a>
+          <a href="#enquire" class="btn btn-dark !px-3"><?= store_icon('send') ?> Request</a>
           <?php if (($wa = store_wa_link('Hi, I’d like to order ' . $p['name'] . ($v ? ' (' . $v['title'] . ')' : ''))) !== ''): ?>
-          <a href="<?= e($wa) ?>" rel="noopener" class="btn btn-line" data-wa-order data-wa-base="<?= e('Hi, I’d like to order ' . $p['name']) ?>"><?= store_icon('message-circle') ?> Order on WhatsApp</a>
+          <a href="<?= e($wa) ?>" rel="noopener" class="btn btn-line !px-3" data-wa-order data-wa-base="<?= e('Hi, I’d like to order ' . $p['name']) ?>"><?= store_icon('message-circle') ?> Order on WhatsApp</a>
           <?php endif; ?>
         <?php endif; ?>
       </div>
@@ -282,7 +264,7 @@ $crumbs = array_values(array_filter([
       <article class="bg-white rounded-[24px] border border-ink/5 p-7">
         <p class="eyebrow">About this stone</p>
         <h2 class="font-display text-[28px] leading-tight mt-1">Why people choose it</h2>
-        <div class="text-[15px] text-ink-500 mt-3 leading-relaxed space-y-3"><?php foreach (preg_split('/\n\s*\n/', trim($p['description'] !== '' ? $p['description'] : ($p['short'] !== '' ? $p['short'] : 'Natural ' . mb_strtolower($attrMap['stone_type'] ?? 'stone') . ', chosen slab by slab at our showroom.'))) ?: [] as $para): ?><p><?= nl2br(e(trim($para))) ?></p><?php endforeach; ?></div>
+        <div class="text-[15px] text-ink-500 mt-3 leading-relaxed space-y-3"><?php $about = implode("\n\n", array_unique(array_filter([trim((string) $intro), trim((string) $p['description'])], fn ($x) => $x !== ''))); ?><?php foreach (preg_split('/\n\s*\n/', $about !== '' ? $about : 'Natural ' . mb_strtolower($attrMap['stone_type'] ?? 'stone') . ', chosen slab by slab at our showroom.') ?: [] as $para): ?><p><?= nl2br(e(trim($para))) ?></p><?php endforeach; ?></div>
         <?php if ($rooms !== []): ?>
         <div class="mt-5 flex flex-wrap gap-2"><span class="text-[12px] uppercase tracking-[.14em] text-ink-400 font-semibold w-full">Used for</span>
           <?php foreach ($rooms as $r): ?><a href="<?= e(store_url($r['url'])) ?>" class="flex items-center gap-2 h-10 pl-1 pr-3.5 rounded-full bg-cream hover:bg-cream-300 text-[13.5px] font-medium"><?= store_img($r['image'], '', 'w-8 h-8 rounded-full object-cover') ?><?= e($r['parent'] . ' · ' . $r['name']) ?></a><?php endforeach; ?>
@@ -408,7 +390,7 @@ $crumbs = array_values(array_filter([
   <section class="mt-20">
     <div class="flex items-end justify-between gap-6 mb-6"><div><p class="eyebrow">You may also like</p><h2 class="font-display text-[30px] sm:text-[34px] leading-tight mt-1">More for <?= e(mb_strtolower($primary['name'] ?? 'your space')) ?></h2></div>
       <a href="<?= e(store_url($primary['url'] ?? '/shop')) ?>" class="hidden sm:inline-flex items-center gap-1.5 text-[14px] font-semibold hover:text-teal">See all <?= store_icon('arrow-up-right') ?></a></div>
-    <div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-6 gap-3 sm:gap-5">
+    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-2 sm:gap-3">
       <?php foreach ($related as $c): ?><?= store_card($c) ?><?php endforeach; ?>
     </div>
   </section>
@@ -422,7 +404,7 @@ $crumbs = array_values(array_filter([
       <?php if ($set): ?><a href="#setPick" class="flex items-center gap-1 text-[11.5px] font-semibold text-teal min-w-0"><span class="truncate"><?= e($setMode ? 'Full set' : $set['here']['label']) ?></span> · Change part</a>
       <?php elseif ($picker): ?><a href="#options" data-sheet-open="optSheet" aria-haspopup="dialog" class="flex items-center gap-1 text-[11.5px] font-semibold text-teal min-w-0"><span class="truncate"><span data-qty-label><?= e($num($qty)) ?></span> <span data-unit><?= e($unit) ?></span><?= $v ? ' · <span data-variant-title>' . e($v['title']) . '</span>' : '' ?></span><?= store_icon('chevron-up', '!w-3.5 !h-3.5 shrink-0') ?><span class="sr-only">Change options</span></a>
       <?php else: ?><p class="text-[11.5px] text-ink-500 truncate"><span data-qty-label><?= e($num($qty)) ?></span> <span data-unit><?= e($unit) ?></span><?= $v ? ' · <span data-variant-title>' . e($v['title']) . '</span>' : '' ?></p><?php endif; ?></div>
-    <?php if ($cart): ?><button form="buyForm" class="btn btn-dark !h-11"><?= store_icon('shopping-bag') ?> Add</button>
+    <?php if ($cart): ?><button form="buyForm" class="btn btn-dark !h-11 !px-4"><?= store_icon('shopping-cart') ?> Add</button>
     <?php else: ?><a href="#enquire" class="btn btn-dark !h-11"><?= store_icon('send') ?> Request</a><?php endif; ?>
   <?php else: ?>
     <a href="#enquire" class="btn btn-dark !h-11 w-full"><?= $p['status'] === 'coming_soon' ? 'Notify me' : 'Request a quote' ?></a>
@@ -432,7 +414,7 @@ $crumbs = array_values(array_filter([
 <?php if ($picker):
     $optFoot = '<div class="flex items-center gap-3"><div class="leading-tight flex-1 min-w-0"><b class="text-[17px]" data-line>' . e(store_inr($line)) . '</b>'
         . '<p class="text-[11.5px] text-ink-500 truncate"><span data-qty-label>' . e($num($qty)) . '</span> <span data-unit>' . e($unit) . '</span></p></div>'
-        . ($cart ? '<button form="buyForm" class="btn btn-dark !h-11">' . store_icon('shopping-bag') . ' Add to bag</button>'
+        . ($cart ? '<button form="buyForm" class="btn btn-dark !h-11">' . store_icon('shopping-bag') . ' Add to cart</button>'
                  : '<button type="button" data-sheet-close class="btn btn-dark !h-11">Done</button>') . '</div>';
     echo store_partial('sheet', ['id' => 'optSheet', 'title' => 'Choose options', 'body' => '<div data-sheet-slot></div>', 'foot' => $optFoot]);
 endif; ?>

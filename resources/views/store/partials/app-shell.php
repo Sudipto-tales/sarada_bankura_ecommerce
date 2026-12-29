@@ -1,7 +1,7 @@
 <?php
 /**
  * Floating glass tab bar, offline pill, navigation progress and pull-to-refresh (docs/mobile-app.md).
- * @var bool $tabbar @var string $active
+ * @var bool $tabbar @var string $active @var bool $cartpill
  */
 use App\Services\Store\AppMode;
 use App\Services\Store\Context;
@@ -16,7 +16,7 @@ $tabs = [
     ['/', 'house', 'Home', 'home'],
     ['/shop', 'layout-grid', 'Shop', 'shop'],
     ['/saved', 'heart', 'Saved', 'saved'],
-    ['/cart', 'shopping-bag', 'Bag', 'bag'],
+    ['/cart', 'shopping-cart', 'Cart', 'bag'],
     [$customer ? '/account' : '/signin', 'user-round', $customer ? 'Account' : 'Sign in', 'account'],
 ];
 ?>
@@ -33,3 +33,4 @@ $tabs = [
   <?php endforeach; ?>
 </nav>
 <?php endif; ?>
+<?php if (!empty($cartpill)): ?><?= store_partial('cart-pill') ?><?php endif; ?>

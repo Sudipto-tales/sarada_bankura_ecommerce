@@ -27,32 +27,32 @@ $shownGroup = [];
 $num = static fn($n): string => \App\Services\Store\Purchasable::fmt((float) $n);
 $step = ['Bag', 'Details', 'Pay'];
 ?>
-<div class="wrap pt-8">
+<div class="wrap pt-5 sm:pt-8">
   <div class="flex flex-wrap items-end justify-between gap-4">
-    <div><p class="eyebrow">Your bag</p><h1 class="font-display text-[40px] sm:text-[48px] leading-tight tracking-tight mt-1">Review your stones</h1></div>
+    <div><p class="eyebrow">Your bag</p><h1 class="font-display text-[30px] sm:text-[48px] leading-tight tracking-tight mt-1">Review your stones</h1></div>
     <a href="<?= e(store_url('/shop')) ?>" class="inline-flex items-center gap-1.5 text-[14px] font-semibold hover:text-teal"><?= store_icon('arrow-left') ?> Keep shopping</a>
   </div>
 
-  <ol class="mt-6 flex items-center gap-2 text-[13px] text-ink-500" aria-label="Checkout steps">
+  <ol class="mt-4 sm:mt-6 flex items-center gap-2 text-[12.5px] sm:text-[13px] text-ink-500" aria-label="Checkout steps">
     <?php foreach ($step as $i => $s): ?>
-      <?php if ($i): ?><li class="w-8 h-px bg-ink/20" aria-hidden="true"></li><?php endif; ?>
+      <?php if ($i): ?><li class="w-5 sm:w-8 h-px bg-ink/20" aria-hidden="true"></li><?php endif; ?>
       <li class="flex items-center gap-2<?= $i === 0 ? ' text-ink font-semibold' : '' ?>"<?= $i === 0 ? ' aria-current="step"' : '' ?>><span class="w-6 h-6 rounded-full <?= $i === 0 ? 'bg-ink text-cream' : 'border border-ink/25' ?> grid place-items-center text-[12px]"><?= $i + 1 ?></span><?= e($s) ?></li>
     <?php endforeach; ?>
   </ol>
 
   <?php if ($lines === []): ?>
-  <div class="mt-8 bg-white rounded-[28px] border border-ink/5 p-12 text-center">
+  <div class="mt-6 sm:mt-8 bg-white rounded-[24px] sm:rounded-[28px] border border-ink/5 px-5 py-10 sm:p-12 text-center">
     <span class="w-16 h-16 mx-auto rounded-full bg-cream grid place-items-center"><?= store_icon('shopping-bag', '!w-7 !h-7') ?></span>
     <h2 class="font-display text-[30px] mt-5">Your bag is empty</h2>
     <p class="text-ink-500 mt-1">Find a stone for your floor, wall or kitchen.</p>
     <div class="mt-6 flex flex-wrap justify-center gap-2"><a href="<?= e(store_url('/shop')) ?>" class="btn btn-dark">Shop stone</a><a href="<?= e(store_url('/saved')) ?>" class="btn btn-line">View saved</a><a href="<?= e(store_url('/calculator')) ?>" class="btn btn-line">Area calculator</a></div>
   </div>
   <?php else: ?>
-  <div class="mt-8 grid lg:grid-cols-[minmax(0,1fr),420px] gap-8 items-start">
-    <div class="space-y-3">
+  <div class="mt-6 sm:mt-8 grid lg:grid-cols-[minmax(0,1fr),380px] xl:grid-cols-[minmax(0,1fr),420px] gap-6 lg:gap-8 items-start">
+    <div class="space-y-3 min-w-0">
       <?php foreach ($lines as $l): $id = (int) $l['line_id']; $gid = $groupOf[$id] ?? 0; ?>
       <?php if ($gid && !isset($shownGroup[$gid])): $shownGroup[$gid] = true; $g = $sets[$gid]; ?>
-      <div class="rounded-2xl bg-teal-50 px-5 py-3.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[14px]" data-set-group="<?= (int) $gid ?>">
+      <div class="rounded-2xl bg-teal-50 px-4 sm:px-5 py-3 sm:py-3.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13.5px] sm:text-[14px]" data-set-group="<?= (int) $gid ?>">
         <?= store_icon('layout-panel-left', 'text-teal') ?><b><?= e($g['name']) ?></b><span class="text-ink-500">Scenario set · <?= (int) $g['have'] ?> of <?= (int) $g['parts'] ?> parts</span>
         <?php if ($g['complete'] > 0 && $g['discount'] > 0): ?>
           <span class="ml-auto text-teal font-semibold"><?= (int) $g['complete'] ?> full set<?= $g['complete'] === 1 ? '' : 's' ?> · set discount −<?= e(store_inr($g['discount'])) ?></span>
@@ -63,14 +63,14 @@ $step = ['Bag', 'Details', 'Pay'];
         <?php endif; ?>
       </div>
       <?php endif; ?>
-      <article class="bg-white rounded-[24px] border border-ink/5 p-4 sm:p-5 grid grid-cols-[88px,1fr] sm:grid-cols-[120px,1fr,auto] gap-4 sm:gap-6 items-center<?= $l['line_ok'] ? '' : ' opacity-80' ?>">
-        <a href="<?= e(store_url($l['url'])) ?>" class="row-span-2 sm:row-span-1 relative block aspect-square rounded-2xl overflow-hidden bg-cream<?= $l['line_ok'] ? '' : ' grayscale' ?>" tabindex="-1" aria-hidden="true"><?= store_img($l['image'], $l['name'], 'absolute inset-0 w-full h-full object-cover') ?></a>
+      <article class="bg-white rounded-[20px] sm:rounded-[24px] border border-ink/5 p-3 sm:p-5 grid grid-cols-[72px,minmax(0,1fr)] sm:grid-cols-[110px,minmax(0,1fr),auto] gap-x-3 gap-y-3 sm:gap-6 items-start sm:items-center<?= $l['line_ok'] ? '' : ' opacity-80' ?>">
+        <a href="<?= e(store_url($l['url'])) ?>" class="sm:row-span-1 relative block aspect-square rounded-xl sm:rounded-2xl overflow-hidden bg-cream<?= $l['line_ok'] ? '' : ' grayscale' ?>" tabindex="-1" aria-hidden="true"><?= store_img($l['image'], $l['name'], 'absolute inset-0 w-full h-full object-cover') ?></a>
         <div class="min-w-0">
-          <?php if ($l['origin'] !== ''): ?><p class="text-[11px] uppercase tracking-[.12em] text-ink-400"><?= e($l['origin']) ?></p><?php endif; ?>
-          <h2 class="font-display text-[22px] leading-tight"><a href="<?= e(store_url($l['url'])) ?>" class="hover:text-teal"><?= e($l['name']) ?></a></h2>
+          <?php if ($l['origin'] !== ''): ?><p class="text-[10.5px] sm:text-[11px] uppercase tracking-[.12em] text-ink-400 truncate"><?= e($l['origin']) ?></p><?php endif; ?>
+          <h2 class="font-display text-[16.5px] sm:text-[22px] leading-tight truncate"><a href="<?= e(store_url($l['url'])) ?>" class="hover:text-teal"><?= e($l['name']) ?></a></h2>
           <?php if ($l['variant_title']): ?><p class="mt-1"><span class="text-[12px] bg-cream rounded-md px-2 py-0.5"><?= e($l['variant_title']) ?></span></p><?php endif; ?>
           <?php if ($l['line_ok']): ?>
-            <p class="text-[12.5px] text-ink-400 mt-1.5">SKU <?= e($l['sku']) ?> · <?= e(store_inr($l['price'])) ?> / <?= e($l['unit']) ?><?php if ($l['compare']): ?> <del class="text-ink-300"><?= e(store_inr($l['compare'])) ?></del><?php endif; ?><?php if ($l['pack_qty'] && $l['pack_unit']): ?> · <?= e($num($l['qty'])) ?> <?= e($l['unit']) ?> = <?php if (!empty($l['pieces_per_box'])): ?><?= e($num($l['qty'] * $l['pieces_per_box'])) ?> pcs · <?php endif; ?><?= e($num($l['qty'] * $l['pack_qty'])) ?> <?= e($l['pack_unit']) ?><?php endif; ?></p>
+            <p class="text-[11.5px] sm:text-[12.5px] text-ink-400 mt-1 sm:mt-1.5 line-clamp-2 sm:line-clamp-none break-words">SKU <?= e($l['sku']) ?> · <?= e(store_inr($l['price'])) ?> / <?= e($l['unit']) ?><?php if ($l['compare']): ?> <del class="text-ink-300"><?= e(store_inr($l['compare'])) ?></del><?php endif; ?><?php if ($l['pack_qty'] && $l['pack_unit']): ?> · <?= e($num($l['qty'])) ?> <?= e($l['unit']) ?> = <?php if (!empty($l['pieces_per_box'])): ?><?= e($num($l['qty'] * $l['pieces_per_box'])) ?> pcs · <?php endif; ?><?= e($num($l['qty'] * $l['pack_qty'])) ?> <?= e($l['pack_unit']) ?><?php endif; ?></p>
             <?php if ($l['price_changed'] !== null): ?><p class="text-[12.5px] text-copper mt-1 flex items-center gap-1"><?= store_icon('info') ?> Price <?= $l['price'] > $l['price_changed'] ? 'went up' : 'dropped' ?> from <?= e(store_inr($l['price_changed'])) ?> since you added it</p><?php endif; ?>
             <?php if ($l['stock'] === 'low'): ?><p class="text-[12.5px] text-copper mt-1 flex items-center gap-1"><?= store_icon('flame') ?> Few left in this lot</p>
             <?php elseif ($l['stock'] === 'out'): ?><p class="text-[12.5px] text-ink-500 mt-1 flex items-center gap-1"><?= store_icon('clock') ?> Made to order — we’ll confirm the dispatch date</p><?php endif; ?>
@@ -78,21 +78,21 @@ $step = ['Bag', 'Details', 'Pay'];
             <p class="text-[13px] text-copper mt-1.5 flex items-center gap-1" role="alert"><?= store_icon('alert-circle') ?> <?= e((string) $l['line_reason']) ?></p>
           <?php endif; ?>
         </div>
-        <div class="col-start-2 sm:col-start-3 flex sm:flex-col items-center sm:items-end justify-between gap-3">
+        <div class="col-span-2 sm:col-span-1 sm:col-start-3 min-w-0 flex flex-wrap sm:flex-nowrap sm:flex-col items-center sm:items-end justify-between gap-x-3 gap-y-2 pt-3 sm:pt-0 border-t border-ink/5 sm:border-0">
           <?php if ($l['line_ok'] || $l['ok']): ?>
           <form method="post" action="<?= e((string) route('store.cart.update')) ?>" class="flex items-center gap-2" data-cart-qty>
             <?= csrf_field() ?><input type="hidden" name="line" value="<?= $id ?>">
-            <div class="flex items-center h-10 rounded-full border border-ink/15 bg-cream-50">
-              <button type="button" class="w-10 h-10 grid place-items-center" data-step="-<?= e($num($l['step'])) ?>" aria-label="Less"><?= store_icon('minus') ?></button>
-              <input name="qty" value="<?= e($num($l['qty'])) ?>" type="number" min="<?= e($num($l['min_qty'] ?? $l['step'])) ?>" step="<?= e($num($l['step'])) ?>" inputmode="decimal" class="w-16 text-center bg-transparent font-semibold outline-none" aria-label="Quantity of <?= e($l['name']) ?> in <?= e($l['unit']) ?>">
-              <button type="button" class="w-10 h-10 grid place-items-center" data-step="<?= e($num($l['step'])) ?>" aria-label="More"><?= store_icon('plus') ?></button>
+            <div class="flex items-center h-9 sm:h-10 rounded-full border border-ink/15 bg-cream-50">
+              <button type="button" class="w-9 h-9 sm:w-10 sm:h-10 grid place-items-center" data-step="-<?= e($num($l['step'])) ?>" aria-label="Less"><?= store_icon('minus') ?></button>
+              <input name="qty" value="<?= e($num($l['qty'])) ?>" type="number" min="<?= e($num($l['min_qty'] ?? $l['step'])) ?>" step="<?= e($num($l['step'])) ?>" inputmode="decimal" class="w-12 sm:w-16 text-center bg-transparent font-semibold outline-none" aria-label="Quantity of <?= e($l['name']) ?> in <?= e($l['unit']) ?>">
+              <button type="button" class="w-9 h-9 sm:w-10 sm:h-10 grid place-items-center" data-step="<?= e($num($l['step'])) ?>" aria-label="More"><?= store_icon('plus') ?></button>
             </div>
             <button class="text-[12.5px] font-semibold text-teal" data-js-hide>Update</button>
           </form>
           <span class="text-[11.5px] text-ink-400 -mt-1 hidden sm:block"><?= e($l['unit']) ?><?= $l['min_qty'] ? ' · min ' . e($num($l['min_qty'])) : '' ?></span>
           <?php endif; ?>
-          <p class="font-display text-[22px]"><?= $l['line_ok'] ? e(store_inr($l['line_total'])) : '—' ?></p>
-          <div class="flex gap-3 text-[12.5px] font-semibold">
+          <p class="font-display text-[18px] sm:text-[22px] whitespace-nowrap"><?= $l['line_ok'] ? e(store_inr($l['line_total'])) : '—' ?></p>
+          <div class="w-full sm:w-auto flex justify-end gap-4 sm:gap-3 text-[12.5px] font-semibold whitespace-nowrap">
             <form method="post" action="<?= e((string) route('store.cart.remove')) ?>"><?= csrf_field() ?><input type="hidden" name="line" value="<?= $id ?>"><input type="hidden" name="later" value="1"><button class="text-ink-500 hover:text-teal" data-later="<?= e($l['slug']) ?>">Save for later</button></form>
             <form method="post" action="<?= e((string) route('store.cart.remove')) ?>"><?= csrf_field() ?><input type="hidden" name="line" value="<?= $id ?>"><button class="text-ink-500 hover:text-copper">Remove</button></form>
           </div>
@@ -101,13 +101,13 @@ $step = ['Bag', 'Details', 'Pay'];
       <?php endforeach; ?>
 
       <?php if ($totals['coverage'] > 0): ?>
-      <div class="bg-teal-50 rounded-2xl px-5 py-4 flex flex-wrap items-center gap-3 text-[14px]"><?= store_icon('ruler', 'text-teal') ?><span>Your bag covers about <b><?= e(number_format($totals['coverage'], 0, '.', ',')) ?> sq ft</b>. Not sure it’s enough?</span><a href="<?= e(store_url('/calculator')) ?>" class="font-semibold text-teal ml-auto">Check with the calculator →</a></div>
+      <div class="bg-teal-50 rounded-2xl px-4 sm:px-5 py-3.5 sm:py-4 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[13.5px] sm:text-[14px]"><?= store_icon('ruler', 'text-teal') ?><span>Your bag covers about <b><?= e(number_format($totals['coverage'], 0, '.', ',')) ?> sq ft</b>. Not sure it’s enough?</span><a href="<?= e(store_url('/calculator')) ?>" class="font-semibold text-teal ml-auto">Check with the calculator →</a></div>
       <?php endif; ?>
     </div>
 
-    <aside class="lg:sticky lg:top-[92px] bg-white rounded-[28px] border border-ink/5 p-6 sm:p-7" aria-label="Order summary">
-      <h2 class="font-display text-[26px]">Order summary</h2>
-      <dl class="mt-5 space-y-3 text-[14.5px]">
+    <aside class="lg:sticky lg:top-[92px] min-w-0 bg-white rounded-[24px] sm:rounded-[28px] border border-ink/5 p-5 sm:p-7" aria-label="Order summary">
+      <h2 class="font-display text-[22px] sm:text-[26px]">Order summary</h2>
+      <dl class="mt-4 sm:mt-5 space-y-3 text-[14px] sm:text-[14.5px]">
         <div class="flex justify-between"><dt class="text-ink-500">Subtotal (<?= (int) $totals['count'] ?> item<?= $totals['count'] === 1 ? '' : 's' ?>)</dt><dd class="font-semibold"><?= e(store_inr($totals['subtotal'])) ?></dd></div>
         <?php if (($totals['set_discount'] ?? 0) > 0): ?><div class="flex justify-between text-teal"><dt>Scenario set discount</dt><dd class="font-semibold">−<?= e(store_inr($totals['set_discount'])) ?></dd></div><?php endif; ?>
         <?php if ($totals['savings'] > 0): ?><div class="flex justify-between text-teal"><dt>You save vs. list price</dt><dd class="font-semibold"><?= e(store_inr($totals['savings'])) ?></dd></div><?php endif; ?>
@@ -150,9 +150,9 @@ $step = ['Bag', 'Details', 'Pay'];
   <?php endif; ?>
 
   <?php if ($reco !== []): ?>
-  <section class="mt-20">
-    <div class="mb-6"><p class="eyebrow">Finish the job</p><h2 class="font-display text-[34px] leading-tight mt-1">Often bought together</h2></div>
-    <div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-6 gap-3 sm:gap-5">
+  <section class="mt-12 sm:mt-20">
+    <div class="mb-5 sm:mb-6"><p class="eyebrow">Finish the job</p><h2 class="font-display text-[26px] sm:text-[34px] leading-tight mt-1">Often bought together</h2></div>
+    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-2 sm:gap-3">
       <?php foreach ($reco as $c): ?><?= store_card($c) ?><?php endforeach; ?>
     </div>
   </section>
