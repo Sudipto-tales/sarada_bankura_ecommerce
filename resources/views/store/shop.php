@@ -173,7 +173,7 @@ $sumCls = 'flex items-center justify-between gap-2 font-semibold cursor-pointer 
     <?php endif; ?>
 
     <?php if ($cards !== []): ?>
-    <div id="results" class="mt-5 grid gap-3 sm:gap-5 grid-cols-2 md:grid-cols-3 2xl:grid-cols-4" data-grid data-shop="<?= e(store_url('/shop')) ?>" aria-live="polite">
+    <div id="results" class="mt-5 grid gap-2 sm:gap-3 grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5" data-grid data-shop="<?= e(store_url('/shop')) ?>" aria-live="polite">
       <?php foreach ($cards as $c): ?><?= store_card($c) ?><?php endforeach; ?>
     </div>
     <?php else: ?>

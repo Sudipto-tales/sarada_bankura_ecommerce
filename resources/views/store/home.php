@@ -1,13 +1,12 @@
 <?php
 /**
  * Home (design: html/storefront/index.html). Data: Catalog::home().
- * Works without JS: slide 1 shows, finder is a plain GET form, collection shows every card.
+ * Works without JS: slide 1 shows, collection shows every card. Headings: sans + one .accent italic word.
  * @var array $home @var array $page
  */
 $chrome = $home['chrome'];
 $cards = $home['cards'];
 $slides = $home['slides'];
-$finder = $home['finder'];
 $spot = $home['spotlight'];
 $reviews = $home['reviews'];
 $adv = (int) $home['advance_percent'];
@@ -22,165 +21,104 @@ $needs = $chrome['needs'];
 $wa = store_wa_link('Hello, I would like to know more about your stone.');
 $tel = store_tel();
 $address = store_address();
-$firstSpace = $spaces[0]['id'] ?? null;
 ?>
 <!-- ============ HERO ============ -->
-<section class="wrap pt-5">
-  <div class="relative rounded-[28px] overflow-hidden bg-ink min-h-[560px] lg:min-h-[620px] 2xl:min-h-[720px] isolate">
+<?php $titleLines = explode("\n", (string) $slides[0]['title']); ?>
+<section class="wrap pt-3 sm:pt-5">
+  <div class="relative rounded-[22px] sm:rounded-[28px] overflow-hidden bg-ink min-h-[360px] sm:min-h-[580px] lg:min-h-[640px] 2xl:min-h-[740px] isolate flex">
     <div id="slides" class="absolute inset-0 -z-10">
       <?php foreach ($slides as $i => $s): ?>
         <?= store_img($s['image'], '', 'slide absolute inset-0 w-full h-full object-cover' . ($i === 0 ? ' on' : ''), true, $i > 0, true) ?>
       <?php endforeach; ?>
     </div>
-    <div class="absolute inset-0 -z-10 bg-gradient-to-r from-ink/85 via-ink/55 to-ink/10"></div>
-    <div class="grid lg:grid-cols-12 gap-8 h-full p-6 sm:p-10 lg:p-14">
-      <div class="lg:col-span-7 text-cream flex flex-col justify-center py-6">
-        <span class="inline-flex w-fit items-center gap-2 text-[11.5px] uppercase tracking-[.2em] text-cream/80 border border-cream/25 rounded-full px-3 py-1.5"><span class="w-1.5 h-1.5 rounded-full bg-copper"></span><span id="slideKicker"><?= e($slides[0]['kicker']) ?></span></span>
-        <h1 id="slideTitle" class="font-display font-light text-[44px] sm:text-[58px] lg:text-[68px] leading-[1.02] tracking-tight mt-5"><?= nl2br(e($slides[0]['title'])) ?></h1>
-        <p id="slideCopy" class="mt-5 max-w-lg text-cream/80 text-[16.5px] leading-relaxed"><?= e($slides[0]['copy']) ?></p>
-        <div class="mt-8 flex flex-wrap items-center gap-3">
-          <a id="slideCta" href="<?= e($slides[0]['href'][0] === '#' ? $slides[0]['href'] : store_url($slides[0]['href'])) ?>" class="inline-flex items-center gap-2 h-12 px-6 rounded-full bg-copper hover:bg-copper-600 text-white font-semibold"><span id="slideCtaText"><?= e($slides[0]['cta']) ?></span> <?= store_icon('arrow-up-right') ?></a>
-          <a href="#visit" class="inline-flex items-center gap-2 h-12 px-5 rounded-full border border-cream/30 hover:bg-cream/10 text-cream font-medium"><?= store_icon('store') ?> Visit the showroom</a>
+    <div class="absolute inset-0 -z-10 bg-gradient-to-t from-ink/75 via-ink/20 to-transparent"></div>
+    <div class="absolute inset-0 -z-10 bg-gradient-to-r from-ink/45 via-transparent to-transparent"></div>
+    <div class="relative w-full flex flex-col justify-end gap-8 lg:flex-row lg:items-end lg:justify-between p-5 sm:p-10 lg:p-14">
+      <div class="text-white max-w-2xl">
+        <span class="inline-flex w-fit items-center gap-2 text-[11.5px] sm:text-[12.5px] text-white/85 glass rounded-full px-2.5 py-1 sm:px-3 sm:py-1.5"><span class="w-1.5 h-1.5 rounded-full bg-white"></span><span id="slideKicker"><?= e($slides[0]['kicker']) ?></span></span>
+        <h1 id="slideTitle" class="font-medium text-[30px] sm:text-[58px] lg:text-[72px] leading-[1.02] tracking-[-0.035em] mt-3 sm:mt-5"><?= e($titleLines[0]) ?><?php foreach (array_slice($titleLines, 1) as $tl): ?><br><span class="accent"><?= e($tl) ?></span><?php endforeach; ?></h1>
+        <p id="slideCopy" class="mt-2.5 sm:mt-5 max-w-md text-white/80 text-[13.5px] sm:text-[15.5px] leading-snug sm:leading-relaxed line-clamp-2 sm:line-clamp-none"><?= e($slides[0]['copy']) ?></p>
+        <div class="mt-4 sm:mt-7 flex flex-wrap items-center gap-2 sm:gap-3">
+          <a id="slideCta" href="<?= e($slides[0]['href'][0] === '#' ? $slides[0]['href'] : store_url($slides[0]['href'])) ?>" class="inline-flex items-center gap-2 h-10 sm:h-12 pl-4 sm:pl-6 pr-1.5 sm:pr-2 rounded-full bg-white hover:bg-cream text-ink font-semibold text-[13.5px] sm:text-[15px]"><span id="slideCtaText"><?= e($slides[0]['cta']) ?></span> <span class="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-ink text-white grid place-items-center"><?= store_icon('arrow-right', '!w-4 !h-4') ?></span></a>
+          <a href="#visit" class="inline-flex items-center gap-2 h-10 sm:h-12 px-4 sm:px-5 rounded-full glass hover:bg-white/25 text-white font-medium text-[13.5px] sm:text-[15px]"><?= store_icon('store') ?> <span class="sm:hidden">Showroom</span><span class="hidden sm:inline">Visit the showroom</span></a>
         </div>
         <?php if (count($slides) > 1): ?>
-        <div class="mt-10 flex items-center gap-3 text-cream/70 text-[12px]">
-          <button type="button" id="prev" class="w-9 h-9 grid place-items-center rounded-full border border-cream/25 hover:bg-cream/10" aria-label="Previous slide"><?= store_icon('chevron-left') ?></button>
-          <button type="button" id="next" class="w-9 h-9 grid place-items-center rounded-full border border-cream/25 hover:bg-cream/10" aria-label="Next slide"><?= store_icon('chevron-right') ?></button>
-          <div id="dots" class="flex gap-1.5 ml-2">
-            <?php foreach ($slides as $i => $s): ?><button type="button" class="h-1.5 rounded-full transition-all <?= $i === 0 ? 'w-8 bg-cream' : 'w-3 bg-cream/35' ?>" aria-label="Slide <?= $i + 1 ?>"></button><?php endforeach; ?>
+        <div class="mt-4 sm:mt-8 flex items-center gap-3 text-white/70 text-[12px]">
+          <button type="button" id="prev" class="hidden sm:grid w-9 h-9 place-items-center rounded-full glass hover:bg-white/25" aria-label="Previous slide"><?= store_icon('chevron-left') ?></button>
+          <button type="button" id="next" class="hidden sm:grid w-9 h-9 place-items-center rounded-full glass hover:bg-white/25" aria-label="Next slide"><?= store_icon('chevron-right') ?></button>
+          <div id="dots" class="flex gap-1.5 sm:ml-2">
+            <?php foreach ($slides as $i => $s): ?><button type="button" class="h-1.5 rounded-full transition-all <?= $i === 0 ? 'w-8 bg-white' : 'w-3 bg-white/40' ?>" aria-label="Slide <?= $i + 1 ?>"></button><?php endforeach; ?>
           </div>
         </div>
         <?php endif; ?>
       </div>
 
-      <?php if ($spaces !== []): ?>
-      <!-- Stone finder: where → which room → colour -->
-      <div class="lg:col-span-5 flex items-center lg:justify-end">
-        <form id="finder" action="<?= e(store_url('/shop')) ?>" method="get" class="w-full max-w-md bg-cream/95 backdrop-blur rounded-3xl p-6 shadow-2xl">
-          <div class="flex items-center justify-between">
-            <h2 class="font-display text-[24px] leading-tight">Find your stone</h2>
-            <span class="text-[12px] text-ink-500"><b id="finderCount" class="text-ink"><?= (int) ($spaces[0]['count'] ?? 0) ?></b> matches</span>
-          </div>
-          <p class="text-[13px] text-ink-500 mt-1">Pick where it goes. We'll narrow it down.</p>
-
-          <fieldset class="mt-5">
-            <legend class="text-[11.5px] uppercase tracking-[.14em] text-ink-500 font-semibold mb-2">1 · Where</legend>
-            <div class="grid grid-cols-3 gap-2">
-              <?php foreach (array_slice($spaces, 0, 3) as $i => $c): ?>
-              <label class="cursor-pointer">
-                <input type="radio" name="cat" value="<?= e($c['slug']) ?>" data-space="<?= (int) $c['id'] ?>" class="peer sr-only"<?= $i === 0 ? ' checked' : '' ?>>
-                <span class="flex flex-col items-center gap-1 py-3 px-1 leading-tight rounded-2xl border border-ink/10 bg-white text-[12.5px] font-semibold text-center hover:border-ink/40 peer-checked:bg-ink peer-checked:text-cream peer-checked:border-ink peer-focus-visible:ring-4 peer-focus-visible:ring-teal/30"><?= store_icon(['grid-2x2', 'brick-wall', 'chef-hat'][$i] ?? 'square', '!w-5 !h-5') ?><?= e($c['name']) ?></span>
-              </label>
-              <?php endforeach; ?>
-            </div>
-          </fieldset>
-          <fieldset class="mt-4">
-            <legend class="text-[11.5px] uppercase tracking-[.14em] text-ink-500 font-semibold mb-2">2 · Which room</legend>
-            <div class="flex flex-wrap gap-2" id="fRoom">
-              <?php foreach (array_slice($spaces, 0, 3) as $c): ?>
-                <?php foreach ($c['children'] as $s): ?>
-                <label class="cursor-pointer" data-parent="<?= (int) $c['id'] ?>"<?= $c['id'] !== $firstSpace ? ' hidden' : '' ?>>
-                  <input type="radio" name="cat" value="<?= e($s['slug']) ?>" data-room="<?= (int) $s['id'] ?>" class="peer sr-only">
-                  <span class="inline-flex items-center px-3.5 h-9 rounded-full border border-ink/10 bg-white text-[13px] font-medium hover:border-ink/40 peer-checked:bg-ink peer-checked:text-cream peer-checked:border-ink peer-focus-visible:ring-4 peer-focus-visible:ring-teal/30"><?= e($s['name']) ?></span>
-                </label>
-                <?php endforeach; ?>
-              <?php endforeach; ?>
-            </div>
-          </fieldset>
-          <?php if ($finder['colours'] !== []): ?>
-          <fieldset class="mt-4">
-            <legend class="text-[11.5px] uppercase tracking-[.14em] text-ink-500 font-semibold mb-2">3 · Colour <span class="normal-case tracking-normal font-normal">(optional)</span></legend>
-            <div class="flex flex-wrap gap-2">
-              <?php foreach ($finder['colours'] as $col): ?>
-              <label class="cursor-pointer" title="<?= e($col['label']) ?>">
-                <input type="checkbox" name="attr[colour][]" value="<?= e($col['label']) ?>" data-colour class="peer sr-only">
-                <span class="block w-9 h-9 rounded-full ring-1 ring-ink/15 transition hover:scale-110 peer-checked:ring-2 peer-checked:ring-teal peer-checked:ring-offset-2 peer-focus-visible:ring-2 peer-focus-visible:ring-teal" style="background:<?= e(preg_match('/^#[0-9a-fA-F]{3,8}$/', $col['swatch']) ? $col['swatch'] : '#E0D5C2') ?>"><span class="sr-only"><?= e($col['label']) ?></span></span>
-              </label>
-              <?php endforeach; ?>
-            </div>
-          </fieldset>
-          <?php endif; ?>
-          <button class="mt-6 w-full h-12 rounded-full bg-ink hover:bg-ink-700 text-cream font-semibold flex items-center justify-center gap-2">Show stones <?= store_icon('arrow-right') ?></button>
-        </form>
-      </div>
-      <?php endif; ?>
+      <!-- Glass note (design: Dribbble reference, "Natural. Sustainable." card) -->
+      <a href="<?= e(store_url('/shop')) ?>" class="glass hidden sm:flex flex-col justify-between shrink-0 w-[210px] h-[190px] rounded-[22px] p-5 text-white hover:bg-white/25 transition">
+        <div class="flex items-start justify-between gap-3"><p class="text-[13px] leading-snug text-white/90">Natural.<br>Hand-picked.<br>Delivered.</p><span class="w-9 h-9 rounded-full border border-white/40 grid place-items-center"><?= store_icon('gem', '!w-4 !h-4') ?></span></div>
+        <p class="leading-none"><span class="accent text-[52px]"><?= (int) $home['total'] ?></span><span class="block text-[12px] text-white/75 mt-1.5">stones to choose from</span></p>
+      </a>
     </div>
   </div>
 
-  <!-- Promise strip -->
-  <div class="mt-4 grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
-    <?php foreach ([
-        ['truck', 'Delivery included', 'No shipping charge at checkout'],
-        ['smartphone', 'Pay your way', $payList . ($payCash ? '. Cash: ' . $adv . '% to book' : '')],
-        ['receipt-text', business('gstin') ? 'GST invoice' : 'Proper bill', 'With a QR to check it online'],
-        ['store', 'See the slab first', 'Showroom visit in ' . business('address.city', 'Bankura')],
-    ] as [$icon, $head, $sub]): ?>
-    <div class="flex items-center gap-3 bg-white rounded-2xl px-4 py-3.5 border border-ink/5"><span class="w-10 h-10 shrink-0 rounded-xl bg-teal-50 text-teal grid place-items-center"><?= store_icon($icon) ?></span><div class="leading-tight"><b class="text-[14px]"><?= e($head) ?></b><p class="text-[12.5px] text-ink-500"><?= e($sub) ?></p></div></div>
-    <?php endforeach; ?>
-  </div>
 </section>
 
-<?php if ($spaceCards !== [] || $origins !== []): ?>
+<?php
+// Shop by space, Amazon-style quad boxes: each space with a 2×2 of its rooms; "By origin" fills a short row.
+$boxes = [];
+foreach (array_slice($spaceCards, 0, 4) as $c) {
+    $tiles = array_map(fn ($s) => ['href' => '/shop/' . $c['slug'] . '/' . $s['slug'], 'name' => $s['name'], 'image' => $s['image']], array_slice($c['children'], 0, 4));
+    if ($tiles !== [] && count($tiles) < 4) {
+        $tiles[] = ['href' => '/shop/' . $c['slug'], 'name' => 'All ' . mb_strtolower($c['name']), 'image' => $c['image']];
+    }
+    $boxes[] = ['title' => $c['name'], 'href' => '/shop/' . $c['slug'], 'count' => (int) $c['count'], 'image' => $c['image'], 'tiles' => $tiles];
+}
+if (count($boxes) < 4 && $origins !== []) {
+    $boxes[] = ['title' => 'By origin', 'href' => '/shop/' . $origins[0]['slug'], 'count' => array_sum(array_map(fn ($o) => (int) $o['count'], $origins)), 'image' => $origins[0]['image'],
+        'tiles' => array_map(fn ($o) => ['href' => '/shop/' . $o['slug'], 'name' => $o['name'] . ' stone', 'image' => $o['image']], array_slice($origins, 0, 4))];
+}
+?>
+<?php if ($boxes !== []): ?>
 <!-- ============ SHOP BY SPACE ============ -->
-<section id="spaces" class="wrap mt-20">
-  <div class="flex items-end justify-between gap-6 mb-7">
+<section id="spaces" class="wrap mt-14">
+  <div class="flex items-end justify-between gap-6 mb-5">
     <div>
-      <p class="eyebrow">Shop by space</p>
-      <h2 class="font-display text-[34px] sm:text-[42px] leading-tight tracking-tight mt-1">Where will your stone go?</h2>
+      <p class="sec-kicker">Shop by space</p>
+      <h2 class="font-display sec-title mt-2">Where will your stone <span class="accent">go?</span></h2>
     </div>
     <a href="<?= e(store_url('/shop')) ?>" class="hidden sm:inline-flex items-center gap-1.5 text-[14px] font-semibold hover:text-teal">All stone <?= store_icon('arrow-up-right') ?></a>
   </div>
-  <?php if ($spaceCards !== []): ?>
-  <div class="grid md:grid-cols-3 gap-4">
-    <?php foreach (array_slice($spaceCards, 0, 3) as $c): $kids = array_slice($c['children'], 0, 3); ?>
-    <article class="group bg-white rounded-[24px] overflow-hidden border border-ink/5 flex flex-col">
-      <a href="<?= e(store_url('/shop/' . $c['slug'])) ?>" class="relative block aspect-[4/3] overflow-hidden bg-ink">
-        <?= store_img($c['image'], $c['name'], 'absolute inset-0 w-full h-full object-cover group-hover:scale-[1.04] transition duration-700', true, true, true) ?>
-        <div class="absolute inset-0 bg-gradient-to-t from-ink/70 via-transparent to-transparent"></div>
-        <div class="absolute left-5 bottom-4 right-5 text-cream flex items-end justify-between gap-3">
-          <div><h3 class="font-display text-[30px] leading-none"><?= e($c['name']) ?></h3><?php if ($c['description'] !== ''): ?><p class="text-[13px] text-cream/80 mt-1.5"><?= e($c['description']) ?></p><?php endif; ?></div>
-          <span class="shrink-0 text-[12px] bg-cream/15 backdrop-blur rounded-full px-2.5 py-1"><?= (int) $c['count'] ?> stones</span>
-        </div>
+  <div class="flex gap-3 overflow-x-auto no-scrollbar snap-x snap-mandatory -mx-4 px-4 sm:mx-0 sm:px-0 sm:grid sm:grid-cols-2 lg:grid-cols-4 sm:overflow-visible">
+    <?php foreach ($boxes as $bx): ?>
+    <div class="w-[80%] shrink-0 snap-start sm:w-auto bg-white rounded-2xl p-4 flex flex-col border border-ink/5">
+      <a href="<?= e(store_url($bx['href'])) ?>" class="flex items-start justify-between gap-2 hover:text-teal">
+        <h3 class="text-[17px] font-semibold leading-snug"><?= e($bx['title']) ?></h3><?= store_icon('chevron-right', 'shrink-0 mt-0.5') ?>
       </a>
-      <?php if ($kids !== []): ?>
-      <div class="p-4 grid <?= ['', 'grid-cols-1', 'grid-cols-2 md:grid-cols-1 lg:grid-cols-2', 'grid-cols-2 sm:grid-cols-3 md:grid-cols-1 lg:grid-cols-2 xl:grid-cols-3'][count($kids)] ?> gap-2">
-        <?php foreach ($kids as $s): ?>
-        <a href="<?= e(store_url('/shop/' . $c['slug'] . '/' . $s['slug'])) ?>" class="flex items-center gap-2.5 p-2 rounded-xl hover:bg-cream">
-          <?= store_img($s['image'], '', 'w-10 h-10 shrink-0 rounded-lg object-cover') ?>
-          <span class="leading-tight min-w-0"><b class="block text-[13px] font-semibold truncate"><?= e($s['name']) ?></b><small class="text-ink-400 text-[11.5px]"><?= (int) $s['count'] ?> stones</small></span>
+      <?php if ($bx['tiles'] !== []): ?>
+      <div class="mt-3 grid grid-cols-2 gap-x-3 gap-y-3">
+        <?php foreach ($bx['tiles'] as $t): ?>
+        <a href="<?= e(store_url($t['href'])) ?>" class="group min-w-0">
+          <span class="block aspect-square rounded-xl overflow-hidden bg-cream-200"><?= store_img($t['image'], '', 'w-full h-full object-cover group-hover:scale-[1.05] transition duration-500') ?></span>
+          <span class="block mt-1.5 text-[12.5px] leading-tight truncate group-hover:text-teal"><?= e($t['name']) ?></span>
         </a>
         <?php endforeach; ?>
       </div>
+      <?php else: ?>
+      <a href="<?= e(store_url($bx['href'])) ?>" class="group mt-3 block aspect-square rounded-xl overflow-hidden bg-cream-200"><?= store_img($bx['image'], $bx['title'], 'w-full h-full object-cover group-hover:scale-[1.04] transition duration-500') ?></a>
       <?php endif; ?>
-    </article>
+      <a href="<?= e(store_url($bx['href'])) ?>" class="mt-auto pt-3 text-[13px] font-semibold text-teal hover:underline underline-offset-2">See all <?= $bx['count'] ?> stones</a>
+    </div>
     <?php endforeach; ?>
   </div>
-  <?php endif; ?>
-
-  <?php if ($origins !== []): ?>
-  <div class="grid md:grid-cols-2 gap-4 mt-4">
-    <?php foreach (array_slice($origins, 0, 2) as $i => $c): ?>
-    <a href="<?= e(store_url('/shop/' . $c['slug'])) ?>" class="group relative rounded-[24px] overflow-hidden <?= $i ? 'bg-copper-50' : 'bg-teal-50' ?> p-6 sm:p-8 flex items-center gap-6 min-h-[200px]">
-      <div class="flex-1">
-        <p class="eyebrow<?= $i ? ' !text-copper' : '' ?>"><?= (int) $c['count'] ?> stones</p>
-        <h3 class="font-display text-[34px] leading-tight mt-1"><?= e($c['name']) ?> stone</h3>
-        <?php if ($c['description'] !== ''): ?><p class="text-ink-500 text-[14px] mt-1"><?= e($c['description']) ?></p><?php endif; ?>
-        <span class="mt-4 inline-flex items-center gap-1.5 font-semibold text-[14px]">Explore <?= store_icon('arrow-up-right') ?></span>
-      </div>
-      <?php if ($c['image']): ?><div class="hidden sm:block shrink-0"><?= store_img($c['image'], '', 'w-[150px] h-[150px] rounded-2xl object-cover ring-1 ring-ink/10 group-hover:rotate-2 transition') ?></div><?php endif; ?>
-    </a>
-    <?php endforeach; ?>
-  </div>
-  <?php endif; ?>
 </section>
 <?php endif; ?>
 
 <!-- ============ COLLECTION ============ -->
-<section id="collection" class="wrap mt-20">
+<section id="collection" class="wrap mt-14">
   <div class="flex flex-col md:flex-row md:items-end justify-between gap-5 mb-7">
     <div>
-      <p class="eyebrow">The collection</p>
-      <h2 class="font-display text-[34px] sm:text-[42px] leading-tight tracking-tight mt-1">Stones people are choosing</h2>
+      <p class="sec-kicker">The collection</p>
+      <h2 class="font-display sec-title mt-2">Stones people are <span class="accent">choosing</span></h2>
     </div>
     <?php if (count($home['tabs']) > 1): ?>
     <div id="tabs" role="tablist" aria-label="Filter the collection" class="flex gap-2 overflow-x-auto no-scrollbar">
@@ -191,7 +129,7 @@ $firstSpace = $spaces[0]['id'] ?? null;
     <?php endif; ?>
   </div>
   <?php if ($cards !== []): ?>
-  <div id="grid" class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-6 gap-3 sm:gap-5">
+  <div id="grid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-2 sm:gap-3">
     <?php foreach ($cards as $c): ?><?= store_card($c) ?><?php endforeach; ?>
   </div>
   <div class="mt-8 text-center">
@@ -225,7 +163,7 @@ $firstSpace = $spaces[0]['id'] ?? null;
         <?php endforeach; ?>
       </div>
       <?php endif; ?>
-      <span class="absolute top-5 left-5 bg-cream text-ink text-[11px] uppercase tracking-[.16em] font-bold px-3 py-1.5 rounded-full">Stone of the month</span>
+      <span class="absolute top-5 left-5 bg-white/90 backdrop-blur text-ink text-[12.5px] font-semibold px-3.5 py-1.5 rounded-full">Stone of the <span class="accent text-[15px]">month</span></span>
     </div>
     <div class="p-7 sm:p-10 lg:p-12 flex flex-col">
       <p class="text-[12px] uppercase tracking-[.2em] text-cream/60"><?= $spot['brand'] !== '' ? e($spot['brand']) . ' · ' : '' ?><span id="spotSku"><?= e($dv['sku'] ?? $spot['sku']) ?></span></p>
@@ -287,8 +225,8 @@ $firstSpace = $spaces[0]['id'] ?? null;
 <!-- ============ SHOP BY NEED ============ -->
 <section class="wrap mt-20">
   <div class="mb-7">
-    <p class="eyebrow">Shop by need</p>
-    <h2 class="font-display text-[34px] sm:text-[42px] leading-tight tracking-tight mt-1">Built for how you'll use it</h2>
+    <p class="sec-kicker">Shop by need</p>
+    <h2 class="font-display sec-title mt-2">Built for how you’ll <span class="accent">use it</span></h2>
   </div>
   <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3">
     <?php foreach ($needs as $t): ?>
@@ -306,8 +244,8 @@ $firstSpace = $spaces[0]['id'] ?? null;
 <!-- ============ PLAN YOUR SPACE ============ -->
 <section id="tools" class="wrap mt-20">
   <div class="mb-7">
-    <p class="eyebrow">Plan your space</p>
-    <h2 class="font-display text-[34px] sm:text-[42px] leading-tight tracking-tight mt-1">Decide with confidence</h2>
+    <p class="sec-kicker">Plan your space</p>
+    <h2 class="font-display sec-title mt-2">Decide with <span class="accent">confidence</span></h2>
   </div>
   <div class="grid md:grid-cols-4 md:grid-rows-2 gap-4 md:h-[440px]">
     <a href="<?= e(store_url('/calculator')) ?>" class="group relative md:col-span-2 md:row-span-2 rounded-[24px] overflow-hidden min-h-[280px] bg-teal text-white p-7 flex flex-col justify-between">
@@ -338,8 +276,8 @@ $firstSpace = $spaces[0]['id'] ?? null;
   <div class="rounded-[28px] bg-cream-200 p-6 sm:p-10">
     <div class="grid lg:grid-cols-12 gap-8">
       <div class="lg:col-span-4">
-        <p class="eyebrow">How ordering works</p>
-        <h2 class="font-display text-[32px] leading-tight tracking-tight mt-1">Simple, and you're never in the dark.</h2>
+        <p class="sec-kicker">How ordering works</p>
+        <h2 class="font-display sec-title !text-[32px] sm:!text-[38px] mt-2">Simple, and you’re never <span class="accent">in the dark.</span></h2>
         <p class="text-ink-500 mt-3 text-[14.5px]">Some rare stones are <b class="text-ink">enquiry only</b> — send a request and we call you back with a quote.</p>
       </div>
       <ol class="lg:col-span-8 grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
@@ -357,8 +295,8 @@ $firstSpace = $spaces[0]['id'] ?? null;
 <section id="brands" class="wrap mt-20">
   <div class="flex items-end justify-between gap-6 mb-7">
     <div>
-      <p class="eyebrow">Our brands</p>
-      <h2 class="font-display text-[34px] sm:text-[42px] leading-tight tracking-tight mt-1">Sourced from the right quarries</h2>
+      <p class="sec-kicker">Our brands</p>
+      <h2 class="font-display sec-title mt-2">Sourced from the right <span class="accent">quarries</span></h2>
     </div>
     <a href="<?= e(store_url('/brands')) ?>" class="hidden sm:inline-flex items-center gap-1.5 text-[14px] font-semibold hover:text-teal">All brands <?= store_icon('arrow-up-right') ?></a>
   </div>
@@ -383,7 +321,7 @@ $firstSpace = $spaces[0]['id'] ?? null;
 <section class="wrap mt-20">
   <div class="grid lg:grid-cols-12 gap-6">
     <div class="lg:col-span-4 bg-white rounded-[24px] p-7 border border-ink/5 flex flex-col">
-      <p class="eyebrow">Customer reviews</p>
+      <p class="sec-kicker">Customer reviews</p>
       <div class="flex items-end gap-3 mt-3"><span class="font-display text-[64px] leading-none"><?= e(number_format($reviews['avg'], 1)) ?></span><div class="pb-2"><div class="text-gold tracking-wider"><?= store_stars($reviews['avg']) ?></div><p class="text-[13px] text-ink-500"><?= (int) $reviews['count'] ?> published review<?= $reviews['count'] === 1 ? '' : 's' ?></p></div></div>
       <div class="mt-5 space-y-1.5 text-[12.5px]">
         <?php foreach ($reviews['dist'] as $star => $pct): ?>
@@ -416,7 +354,7 @@ $firstSpace = $spaces[0]['id'] ?? null;
       <?= store_img($chrome['featured']['image_alt'] ?? \App\Services\Store\DefaultImages::get('showroom-interior'), '', 'absolute inset-0 w-full h-full object-cover opacity-70', true, true, true) ?>
       <div class="absolute inset-0 bg-gradient-to-t from-ink/85 to-ink/10"></div>
       <div class="absolute left-6 right-6 bottom-6 text-cream">
-        <h2 class="font-display text-[34px] leading-tight">Visit the showroom</h2>
+        <h2 class="font-display text-[34px] leading-tight">Visit the <span class="accent">showroom</span></h2>
         <p class="text-cream/80 mt-1"><?= e($address !== '' ? $address : business('address.city', 'Bankura') . ', ' . business('address.state', 'West Bengal')) ?></p>
         <div class="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-[13.5px] text-cream/85">
           <span class="flex items-center gap-1.5"><?= store_icon('clock') ?> <?= e((string) config('store.hours')) ?></span>
@@ -444,5 +382,4 @@ $firstSpace = $spaces[0]['id'] ?? null;
 <script type="application/json" id="home-data"><?= store_json([
     'slides' => array_map(fn ($s) => ['kicker' => $s['kicker'], 'title' => $s['title'], 'copy' => $s['copy'], 'cta' => $s['cta'],
         'href' => $s['href'][0] === '#' ? $s['href'] : store_url($s['href'])], $slides),
-    'matches' => $finder['matches'],
 ]) ?></script>

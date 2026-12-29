@@ -42,8 +42,8 @@ foreach (['success', 'error', 'warning', 'info'] as $k) {
 <meta name="theme-color" content="#F6F2EA">
 <link rel="icon" type="image/png" href="<?= e(store_asset('image/favicon.png')) ?>">
 <link rel="apple-touch-icon" href="<?= e(store_asset('image/favicon.png')) ?>">
-<link rel="preload" href="<?= e(base_url('assets/vendor/fonts/manrope-latin.woff2')) ?>" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="<?= e(base_url('assets/vendor/fonts/fraunces-latin.woff2')) ?>" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="<?= e(base_url('assets/vendor/fonts/instrument-sans-latin.woff2')) ?>" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="<?= e(base_url('assets/vendor/fonts/instrument-serif-italic-latin.woff2')) ?>" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="<?= e(store_asset('css/store.css')) ?>">
 <script type="speculationrules"><?= store_json(['prefetch' => [[
     'where' => ['and' => [
@@ -75,7 +75,7 @@ foreach (['success', 'error', 'warning', 'info'] as $k) {
 <?php endif; ?>
 <main id="main"><?= $content ?></main>
 <?= store_partial($minimal ? 'footer-minimal' : 'footer', ['chrome' => $chrome, 'active' => $page['active']]) ?>
-<?= store_partial('app-shell', ['tabbar' => $tabbar, 'active' => $page['active']]) ?>
+<?= store_partial('app-shell', ['tabbar' => $tabbar, 'active' => $page['active'], 'cartpill' => !$minimal && ($page['cartpill'] ?? true) && !in_array($page['active'], ['bag', 'checkout'], true)]) ?>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 <script type="application/json" id="store-flash"><?= store_json($flash) ?></script>
 <?php $acct = Context::customer(); ?>

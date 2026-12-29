@@ -9,7 +9,7 @@ use Vayu\Http\Response;
 class AppShellController
 {
     public const PRECACHE = ['css/store.css', 'js/store.js', 'js/app-bridge.js', 'vendor/lucide/lucide-0.544.0.min.js', 'image/logo-mark.webp'];
-    public const FONTS = ['manrope-latin.woff2', 'fraunces-latin.woff2'];
+    public const FONTS = ['instrument-sans-latin.woff2', 'instrument-serif-italic-latin.woff2'];
 
     public function worker(): Response
     {

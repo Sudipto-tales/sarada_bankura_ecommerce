@@ -223,6 +223,21 @@ return function (Assert $assert): void {
     $assert->that('calculator view: add form posts to /cart/add + JSON data', str_contains($calc, 'id="calcForm"') && str_contains($calc, 'id="calc-data"') && str_contains($calc, '/cart/add'));
     $assert->that('card: Add to bag is now a POST form', str_contains(store_card(\App\Services\Store\Catalog::cards([$tile])[0]), 'action="' . route('store.cart.add') . '"'));
 
+    // Floating "View cart" pill (partials/cart-pill.php)
+    Cart::add($tile, 0, 1);
+    $peek = Cart::peek();
+    $assert->that('cart pill: peek counts lines, at most 3 photo URLs', $peek['count'] === 2 && count($peek['thumbs']) <= 3);
+    $tl = $peek['lines'][$tile . ':0'] ?? null;
+    $assert->that('steppers: peek maps product:variant → line, qty, step, min', $tl !== null && $tl['line'] > 0 && $tl['qty'] > 0 && $tl['step'] > 0 && isset($peek['lines'][$plain . ':0']));
+    $pill = store_partial('cart-pill');
+    $assert->that('cart pill: shown with count + link to the cart', str_contains($pill, 'id="cartPill"') && str_contains($pill, 'View cart') && str_contains($pill, '2 items') && !str_contains($pill, ' hidden>') && str_contains($pill, 'href="' . store_url('/cart') . '"') && str_contains($pill, 'id="cart-lines"'));
+    $calcPage = View::html('store.calculator', ['stones' => $stones, 'tax_rate' => 18.0, 'advance_percent' => 20], ['active' => 'plan']);
+    $bagPage = View::html('store.cart', ['lines' => Cart::lines(), 'totals' => Cart::totals(Cart::lines()), 'advance_percent' => 20, 'tax_included' => false, 'checkout' => null, 'reco' => []], ['active' => 'bag']);
+    $assert->that('cart pill: on other pages, never on the cart page itself', str_contains($calcPage, 'id="cartPill"') && !str_contains($bagPage, 'id="cartPill"'));
+    Cart::reset();
+    $_COOKIE = [];
+    $assert->that('cart pill: hidden while the cart is empty', str_contains(store_partial('cart-pill'), ' hidden>') && Cart::peek() === ['count' => 0, 'thumbs' => [], 'lines' => []]);
+
     $_COOKIE = [];
     Cart::reset();
 };

@@ -37,6 +37,7 @@ final class View
             'scripts' => '',
             'chrome' => true,
             'tabbar' => true,
+            'cartpill' => true,
         ];
         $base = app()->basePath('resources/views/');
         $content = self::renderFile($base . str_replace('.', '/', $view) . '.php', $data + ['page' => &$page]);

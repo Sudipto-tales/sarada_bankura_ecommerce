@@ -55,6 +55,7 @@ class AccountController
         ], [
             'title' => 'Sign in',
             'active' => 'account',
+            'cartpill' => false,
             'head' => '<meta name="robots" content="noindex">',
         ]);
     }

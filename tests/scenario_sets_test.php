@@ -107,16 +107,19 @@ return function (Assert $assert): void {
     $html = $page('sea-scenario-part-2');
     $assert->that('pdp html: header, 4 squares, upsell, how card', str_contains($html, 'Scenario set · 3 parts') && str_contains($html, 'part 2 of 3')
         && substr_count($html, 'rounded-2xl overflow-hidden bg-teal-100') === 4 && str_contains($html, 'Want the whole scene?')
-        && str_contains($html, 'How this scenario set works') && str_contains($html, 'Add Part 2 to bag'));
+        && str_contains($html, 'How this scenario set works') && str_contains($html, 'Add Part 2'));
+    $assert->that('pdp html: no quantity box, Buy now only in the buy box (not the mobile bar), buy box keeps its Add button, price before the picker', !str_contains($html, 'Line total')
+        && !str_contains($html, 'data-calc-use') && substr_count($html, 'name="next" value="checkout"') === 1 && str_contains($html, 'data-add data-no-stepper')
+        && strpos($html, 'data-price>') < strpos($html, 'How this scenario set works'));
     $html = $page('sea-scenario-part-2', ['set' => '1']);
     $assert->that('pdp html: full set mode', str_contains($html, 'What you get in one set') && str_contains($html, '/ set of 3 boxes')
         && str_contains($html, 'Save ₹351') && !str_contains($html, 'Want the whole scene?'));
     Inv::adjustTo($p2, 0, 'count');
     $html = $page('sea-scenario-part-1');
     $assert->that('pdp html: Part 2 out → set unavailable, Part 1 still buyable', str_contains($html, 'Unavailable') && str_contains($html, 'Fishes is out of stock')
-        && str_contains($html, 'Add Part 1 to bag'));
+        && str_contains($html, 'Add Part 1'));
     $html = $page('sea-scenario-part-2');
-    $assert->that('pdp html: out part shows notify, no add', str_contains($html, 'Part 2 is out of stock right now') && !str_contains($html, 'Add Part 2 to bag'));
+    $assert->that('pdp html: out part shows notify, no add', str_contains($html, 'Part 2 is out of stock right now') && !str_contains($html, 'Add Part 2'));
     Sets::save($sid, ['name' => 'Sea Scenario', 'status' => 'draft'], $three);
     $assert->that('pdp: draft set is hidden', \App\Services\Store\ProductPage::load('sea-scenario-part-2')['set'] === null);
 
@@ -150,7 +153,7 @@ return function (Assert $assert): void {
     $assert->that('bag html: set header with the discount', str_contains($html, 'data-set-group="' . $sid . '"') && str_contains($html, '2 full sets') && str_contains($html, '−₹702'));
     $html = $page('sea-scenario-part-2', ['set' => '1']);
     $assert->that('pdp: full set form posts to add-set', str_contains($html, (string) route('store.cart.add-set')) && str_contains($html, 'name="set_id" value="' . $sid . '"')
-        && str_contains($html, 'Add full set to bag'));
+        && str_contains($html, 'Add full set'));
 
     // Checkout discount + order lines (PR 5). Bag now: 2 of each part (₹702 off).
     $t = $Cart::totals($Cart::lines());
@@ -220,10 +223,10 @@ return function (Assert $assert): void {
     Sets::save($sid, ['shown_product_id' => (string) $p2] + $base, $three);
     $assert->that('shown part: the admin choice wins', $inShop() === [$p2] && Sets::forProduct($p2)['is_shown'] && !Sets::forProduct($p1)['is_shown']);
     $card = $C::cards([$p2])[0];
-    $assert->that('shown part: card line', $card['set'] === ['no' => 2, 'count' => 3, 'price' => 3999.0]
-        && str_contains((string) store_card($card), 'Part 2 of 3 · Full set ₹3,999') && $C::cards([$other])[0]['set'] === null);
+    $assert->that('shown part: card data (the card itself shows only title + price, owner 2026-12-30)', $card['set'] === ['no' => 2, 'count' => 3, 'price' => 3999.0]
+        && !str_contains((string) store_card($card), 'Part 2 of 3') && $C::cards([$other])[0]['set'] === null);
     $html = $page('sea-scenario-part-1');
-    $assert->that('shown part: a hidden part page opens with the picker', str_contains($html, 'Scenario set · 3 parts') && str_contains($html, 'Add Part 1 to bag'));
+    $assert->that('shown part: a hidden part page opens with the picker', str_contains($html, 'Scenario set · 3 parts') && str_contains($html, 'Add Part 1'));
     Sets::save($sid, $base, array_reverse($three));
     $assert->that('shown part: kept when a save does not mention it (import)', $inShop() === [$p2]);
     DB::table('products')->where('id', $p3)->update(['status' => 'draft']);

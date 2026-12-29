@@ -312,6 +312,55 @@ final class Cart
     }
 
     /**
+     * What the floating "View cart" pill and the − qty + steppers need: the line count, up to 3 photo
+     * URLs (latest 3 different products, oldest of them first so the newest sits on top), and every
+     * line keyed "productId:variantId" with its qty, order step and minimum (store.js cartPill()).
+     *
+     * @return array{count: int, thumbs: list<string>, lines: array<string, array{line: int, qty: float, step: float, min: float}>}
+     */
+    public static function peek(): array
+    {
+        $cart = self::current();
+        if ($cart === null) {
+            return ['count' => 0, 'thumbs' => [], 'lines' => []];
+        }
+        $rows = DB::select('SELECT i.id, i.product_id, i.variant_id, i.quantity, pr.order_step, pr.min_order_qty, v.min_order_qty AS v_min
+                            FROM cart_items i LEFT JOIN product_pricing pr ON pr.product_id = i.product_id
+                            LEFT JOIN product_variants v ON v.id = i.variant_id
+                            WHERE i.cart_id = ? ORDER BY i.id DESC', [$cart['id']]);
+        $pick = [];
+        $lines = [];
+        $pos = static fn ($x): ?float => $x !== null && (float) $x > 0 ? (float) $x : null;
+        foreach ($rows as $r) {
+            if (count($pick) < 3) {
+                $pick[(int) $r['product_id']] ??= (int) $r['variant_id'];
+            }
+            $lines[(int) $r['product_id'] . ':' . (int) $r['variant_id']] ??= [
+                'line' => (int) $r['id'],
+                'qty' => round((float) $r['quantity'], 3),
+                'step' => $pos($r['order_step']) ?? 1.0,
+                'min' => $pos($r['v_min']) ?? $pos($r['min_order_qty']) ?? 0.0,
+            ];
+        }
+        $cards = [];
+        if ($pick !== []) {
+            foreach (Catalog::cards(array_keys($pick)) as $c) {
+                $cards[$c['id']] = $c;
+            }
+        }
+        $variantImages = self::variantImages(array_values(array_filter($pick)));
+        $thumbs = [];
+        foreach ($pick as $productId => $variantId) {
+            $img = $variantImages[$variantId] ?? ($cards[$productId]['image'] ?? null);
+            if ($img !== null) {
+                $thumbs[] = (string) base_url($img['src']);
+            }
+        }
+
+        return ['count' => count($rows), 'thumbs' => array_reverse($thumbs), 'lines' => $lines];
+    }
+
+    /**
      * Every line, re-priced from the DB. A line that can't be bought any more keeps `ok = false` +
      * `reason` and is left out of the totals; the bag page shows it greyed with Remove.
      *

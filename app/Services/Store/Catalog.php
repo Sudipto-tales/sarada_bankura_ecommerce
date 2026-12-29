@@ -480,7 +480,6 @@ final class Catalog
         return [
             'chrome' => $chrome,
             'slides' => self::slides($featured),
-            'finder' => self::finder($chrome['spaces']),
             'cards' => $cards,
             'tabs' => $tabList,
             'total' => $chrome['total'],
@@ -525,50 +524,6 @@ final class Catalog
         $slides[0]['image'] = DefaultImages::get('showroom');
 
         return $slides;
-    }
-
-    /**
-     * Stone finder data: where (spaces) → which room (children) → colour (attribute_values of the
-     * `colour` attribute). `matches` maps category id / colour label → listed product ids so the
-     * page can show a live count without another request.
-     *
-     * @return array<string,mixed>
-     */
-    private static function finder(array $spaces): array
-    {
-        $colours = array_map(fn ($r) => ['label' => (string) $r['label'], 'swatch' => (string) ($r['swatch'] ?: '#E0D5C2')], DB::select(
-            "SELECT v.label, v.swatch FROM attribute_values v JOIN attributes a ON a.id = v.attribute_id
-             WHERE a.code = 'colour' ORDER BY v.sort, v.label"
-        ));
-
-        $byCat = [];
-        foreach (DB::select('SELECT m.category_id, c.parent_id, m.product_id FROM product_category_map m
-                             JOIN product_categories c ON c.id = m.category_id
-                             JOIN products p ON p.id = m.product_id WHERE p.status IN ' . self::LISTED . ScenarioSet::notHiddenSql('p.id')) as $r) {
-            $byCat[(int) $r['category_id']][(int) $r['product_id']] = true;
-            if ($r['parent_id'] !== null) {
-                $byCat[(int) $r['parent_id']][(int) $r['product_id']] = true;
-            }
-        }
-        $byColour = [];
-        foreach (DB::select("SELECT pav.value, pav.product_id FROM product_attribute_values pav JOIN attributes a ON a.id = pav.attribute_id
-                             JOIN products p ON p.id = pav.product_id
-                             WHERE a.code = 'colour' AND p.status IN " . self::LISTED . ScenarioSet::notHiddenSql('p.id')) as $r) {
-            foreach (array_map('trim', explode(',', (string) $r['value'])) as $label) {
-                if ($label !== '') {
-                    $byColour[$label][(int) $r['product_id']] = true;
-                }
-            }
-        }
-
-        return [
-            'spaces' => $spaces,
-            'colours' => $colours,
-            'matches' => [
-                'cat' => array_map(fn ($set) => array_keys($set), $byCat),
-                'colour' => array_map(fn ($set) => array_keys($set), $byColour),
-            ],
-        ];
     }
 
     /**

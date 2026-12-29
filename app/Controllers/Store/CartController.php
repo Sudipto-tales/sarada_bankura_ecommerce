@@ -57,7 +57,7 @@ class CartController
         $msg = $res['ok'] ? 'Added ' . \App\Services\Store\Purchasable::fmt((float) $res['qty']) . ' ' . $res['unit'] . ' of ' . $res['name'] . ' to your bag' : (string) $res['error'];
 
         if ($request->wantsJson()) {
-            return (new Response())->json(['ok' => $res['ok'], 'count' => $res['count'], 'message' => $msg], $res['ok'] ? 200 : 422);
+            return (new Response())->json(['ok' => $res['ok'], 'count' => $res['count'], 'message' => $msg] + self::peek(), $res['ok'] ? 200 : 422);
         }
         session()->flash($res['ok'] ? 'success' : 'error', $msg);
         if ($res['ok'] && ($in['next'] ?? '') === 'checkout') {
@@ -76,7 +76,7 @@ class CartController
         $msg = $res['ok'] ? 'Added ' . \App\Services\Store\Purchasable::fmt($sets) . ' full set' . ($sets === 1.0 ? '' : 's') . ' of ' . $res['name'] . ' (' . $res['parts'] . ' boxes each) to your bag' : (string) $res['error'];
 
         if ($request->wantsJson()) {
-            return (new Response())->json(['ok' => $res['ok'], 'count' => $res['count'], 'message' => $msg], $res['ok'] ? 200 : 422);
+            return (new Response())->json(['ok' => $res['ok'], 'count' => $res['count'], 'message' => $msg] + self::peek(), $res['ok'] ? 200 : 422);
         }
         session()->flash($res['ok'] ? 'success' : 'error', $msg);
         if ($res['ok'] && ($in['next'] ?? '') === 'checkout') {
@@ -122,10 +122,18 @@ class CartController
 
     /* ================================================================ helpers */
 
+    /** Cart pill + steppers state for JSON replies (store.js cartPill()). */
+    private static function peek(): array
+    {
+        $p = Cart::peek();
+
+        return ['thumbs' => $p['thumbs'], 'lines' => (object) $p['lines']];
+    }
+
     private function done(Request $request, array $res, string $msg): Response
     {
         if ($request->wantsJson()) {
-            return (new Response())->json(['ok' => $res['ok'], 'count' => $res['count'], 'message' => $msg], $res['ok'] ? 200 : 422);
+            return (new Response())->json(['ok' => $res['ok'], 'count' => $res['count'], 'message' => $msg] + self::peek(), $res['ok'] ? 200 : 422);
         }
         session()->flash($res['ok'] ? 'success' : 'error', $msg);
 
