@@ -97,9 +97,9 @@ return function (Assert $assert): void {
     $e = $errs(fn() => Settings::save(['value_per_100' => 'x', 'max_percent' => '150'] + Settings::DEFAULTS));
     $assert->that('settings: bad value / cap refused', isset($e['value_per_100'], $e['max_percent']));
     $saveAll = static fn(array $over): bool => Settings::save(array_merge(array_map(fn ($v) => is_bool($v) ? ($v ? '1' : '') : (is_array($v) ? $v : (string) $v), Settings::DEFAULTS), $over));
-    $assert->that('settings: saved + audited; same again = no change', $saveAll(['earn_percent' => '2', 'packs' => [['amount' => '1000', 'bonus' => '10']]])
+    $assert->that('settings: saved + audited; same again = no change', $saveAll(['welcome_coins' => '0', 'earn_percent' => '2', 'packs' => [['amount' => '1000', 'bonus' => '10']]])
         && (float) Settings::get('earn_percent') === 2.0 && DB::table('audit_logs')->where('entity_type', 'coin_settings')->count() === 1
-        && !$saveAll(['earn_percent' => '2', 'packs' => [['amount' => '1000', 'bonus' => '10']]]));
+        && !$saveAll(['welcome_coins' => '0', 'earn_percent' => '2', 'packs' => [['amount' => '1000', 'bonus' => '10']]]));
     $assert->equals('milestones: three default tiers', ['Bronze', 'Silver', 'Gold'], array_column(Settings::milestones(), 'name'));
 
     // ---------------------------------------------------------------- lots: promo first, expiry, pending
@@ -276,9 +276,9 @@ return function (Assert $assert): void {
     $html = $get('/wallet')->getContent();
     $assert->that('wallet signed out: explains coins, sign-up button', str_contains($html, 'Create account to start earning') && !str_contains($html, 'data-wallet-balance'));
     $assert->that('wallet off: tab bar shows Saved again', (function () use ($get, $saveAll): bool {
-        $saveAll(['enabled' => '', 'earn_percent' => '2']);
+        $saveAll(['enabled' => '', 'welcome_coins' => '0', 'earn_percent' => '2']);
         $h = $get('/')->getContent();
-        $saveAll(['enabled' => '1', 'earn_percent' => '2']);
+        $saveAll(['enabled' => '1', 'welcome_coins' => '0', 'earn_percent' => '2']);
 
         return str_contains($h, '/saved" class="tab-i"') && !str_contains($h, '/wallet" class="tab-i"');
     })());
@@ -300,4 +300,16 @@ return function (Assert $assert): void {
     $html = (string) (new \App\Controllers\Admin\CustomerController())->show(new Request('GET', '/admin/customers', [], [], [], [], [], null), (string) $friend)->getContent();
     $assert->that('admin: customer profile shows the coins card', str_contains($html, 'id="coins"') && str_contains($html, 'Bought ') && str_contains($html, 'Full history'));
     $assert->that('admin: wallets list', str_contains((string) $c->wallets(new Request('GET', '/admin/coins/wallets', [], [], [], [], [], null))->getContent(), 'Arjun Das'));
+    // ---------------------------------------------------------------- welcome bonus: new and existing accounts
+    $saveAll(['welcome_coins' => '100', 'earn_percent' => '2']);
+    $oldCid = $ritika;
+    $before = $bal($oldCid);
+    $assert->equals('welcome: existing accounts get 100 once, a second run pays nobody', [true, 0],
+        [Rewards::welcomeExisting() >= 1 && $bal($oldCid) === $before + 100, Rewards::welcomeExisting()]);
+    $walkIn = (int) DB::table('customers')->insertGetId(['name' => 'Shop Walk-in', 'phone' => '9830077777', 'source' => 'offline', 'created_at' => $now, 'updated_at' => $now]);
+    Rewards::welcomeExisting();
+    $assert->equals('welcome: a customer without an online account gets nothing', 0, $bal($walkIn));
+    $assert->equals('welcome: that customer signs up and gets 100, once', [100, 0], [$bal($signIn('Shop Walk-in', '9830077777')), Rewards::welcome($walkIn)]);
+    $fresh = $signIn('Mitali Roy', '9830088888');
+    $assert->equals('welcome: a new sign-up gets 100 coins, usable now', [100, 'welcome'], [$bal($fresh), DB::table('coin_ledger')->where('customer_id', $fresh)->value('source')]);
 };

@@ -22,7 +22,7 @@ final class Settings
         'promo_expiry_days' => 365,     // free coins expire; bought coins never do
         'hold_days' => 7,               // rewards become usable this long after delivery (return window)
         'earn_percent' => 1.0,          // coins back on every delivered order, as % of its value
-        'welcome_coins' => 0,           // on sign-up
+        'welcome_coins' => 100,         // once per account: on sign-up, and to accounts that existed before coins (migration 000028)
         'buy_enabled' => true,
         'buy_packs' => [['amount' => 500, 'bonus' => 0], ['amount' => 1000, 'bonus' => 0], ['amount' => 5000, 'bonus' => 5]],
         'buy_min' => 100,

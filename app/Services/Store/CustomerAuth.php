@@ -190,10 +190,7 @@ final class CustomerAuth
             }
             $code = is_string($_COOKIE[\App\Services\Coins\Referrals::COOKIE] ?? null) ? $_COOKIE[\App\Services\Coins\Referrals::COOKIE] : null;
             \App\Services\Coins\Referrals::attach($cid, $code);
-            $w = (int) \App\Services\Coins\Settings::get('welcome_coins');
-            if ($w > 0) {
-                \App\Services\Coins\Wallet::credit($cid, $w, 'earn', ['source' => 'welcome', 'ref' => 'signup:' . $cid, 'note' => 'Welcome to ' . \App\Services\Coins\Settings::get('name')]);
-            }
+            \App\Services\Coins\Rewards::welcome($cid);
         } catch (\Throwable $e) {
             error_log('Coins on sign-up failed: ' . $e->getMessage());
         }

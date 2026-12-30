@@ -1,6 +1,6 @@
 # Sarada Coins
 
-**Built 2026-12-30** (migration 000027, `app/Services/Coins/`). Store credit that customers earn,
+**Built 2026-12-30** (migrations 000027–000028, `app/Services/Coins/`). Store credit that customers earn,
 buy and spend on this website only. It can't be cashed out or moved to another account, so it
 is a closed-system prepaid instrument (no RBI licence needed). Every value below is an admin
 setting (**Admin ▸ Coins**). Defaults are in `Coins\Settings::DEFAULTS`.
@@ -34,7 +34,7 @@ setting (**Admin ▸ Coins**). Defaults are in `Coins\Settings::DEFAULTS`.
 | Milestones | lifetime spend (delivered, less returns) passes a tier, paid once per tier | tiers table: Bronze ₹10,000 → 500, Silver ₹1 lakh → 3,000, Gold ₹10 lakh → 25,000 |
 | Streak | an order delivered in N calendar months in a row; paid at every full run | `streak_months` (3) → `streak_coins` (300) |
 | Referral | the friend's first delivered order of at least `referral_min_order` | `referrer_coins` 500 / `referred_coins` 250 |
-| Welcome | sign-up | `welcome_coins` (0) |
+| Welcome | once per account: at sign-up, and accounts that existed before coins got it from migration 000028 (`Rewards::welcomeExisting`); free coins, usable at once | `welcome_coins` (100) |
 | Pack bonus | buying a pack with a bonus % (free coins) | `buy_packs` |
 
 Every grant has a `ref` (`cashback:<order>`, `milestone:<tier>:<customer>`, `streak:<customer>:<YYYY-MM>`,

@@ -33,6 +33,35 @@ final class Rewards
         }
     }
 
+    /**
+     * The one-time welcome bonus (welcome_coins). The ref is per customer, so an account gets it once,
+     * whether at sign-up or from the back-fill below. Returns the coins granted (0 = none / already had it).
+     */
+    public static function welcome(int $customerId): int
+    {
+        $w = (int) Settings::get('welcome_coins');
+        if ($w <= 0 || !Settings::on()) {
+            return 0;
+        }
+
+        return Wallet::credit($customerId, $w, 'earn', ['source' => 'welcome', 'ref' => 'signup:' . $customerId,
+            'note' => 'Welcome to ' . Settings::get('name')]) !== null ? $w : 0;
+    }
+
+    /** Gives the welcome bonus to every active online account that hasn't had it. Returns how many got it. */
+    public static function welcomeExisting(): int
+    {
+        if ((int) Settings::get('welcome_coins') <= 0 || !Settings::on()) {
+            return 0;
+        }
+        $n = 0;
+        foreach (DB::select("SELECT c.id FROM customers c JOIN users u ON u.id = c.user_id WHERE u.status = 'active' ORDER BY c.id") as $c) {
+            $n += self::welcome((int) $c['id']) > 0 ? 1 : 0;
+        }
+
+        return $n;
+    }
+
     /** @return list<string> what was granted (for tests / admin note) */
     public static function delivered(int $orderId): array
     {
