@@ -55,7 +55,7 @@ include __DIR__ . '/../partials/header.php';
 <?php if ($vouchers || $referrals): ?>
 <div class="grid2" style="margin-top:16px">
   <section class="card"><div class="card-h"><h3>Vouchers</h3></div><ul class="text-sm" style="margin:8px 0 0;padding:0;list-style:none"><?php foreach ($vouchers as $v): ?><li style="padding:6px 0"><b><?= e((string) $v['title']) ?></b> · <?= e((string) $v['code']) ?> · <?= e((string) $v['status']) ?></li><?php endforeach; ?></ul></section>
-  <section class="card"><div class="card-h"><h3>Friends referred</h3></div><ul class="text-sm" style="margin:8px 0 0;padding:0;list-style:none"><?php foreach ($referrals as $r): ?><li style="padding:6px 0"><b><?= e($r['name']) ?></b> · <?= e($r['status']) ?><?= $r['coins'] ? ' · +' . $n($r['coins']) : '' ?></li><?php endforeach; ?></ul></section>
+  <section class="card"><div class="card-h"><h3>Friends referred</h3></div><ul class="text-sm" style="margin:8px 0 0;padding:0;list-style:none"><?php foreach ($referrals as $r): ?><li style="padding:6px 0"><b><?= e($r['name']) ?></b> · <?= e(\App\Services\Coins\Referrals::label($r)) ?><?= $r['coins'] && in_array($r['state'], ['paid', 'hold'], true) ? ' · +' . $n($r['coins']) : '' ?></li><?php endforeach; ?></ul></section>
 </div>
 <?php endif; ?>
 <?php endif; ?>

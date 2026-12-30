@@ -203,9 +203,14 @@ return function (Assert $assert): void {
     $_COOKIE = [];
     $assert->that('referral: the new account is linked', DB::table('coin_referrals')->where('referred_id', $friend)->where('referrer_id', $ritika)->exists());
     $assert->that('referral: self-referral and second referral ignored', !Referrals::attach($ritika, $code) && !Referrals::attach($friend, $code));
+    $assert->that('referral list: signed up, no order yet', Referrals::list($ritika)[0]['state'] === 'waiting' && Referrals::label(Referrals::list($ritika)[0]) === 'Signed up · no order yet');
     $fo = OrderService::create(['customer_id' => $friend, 'delivery' => 'pickup', 'items' => [['product_id' => $tile, 'quantity' => 2, 'unit_price' => '1000']]]);
+    $assert->that('referral list: order on the way', Referrals::list($ritika)[0]['state'] === 'ordered');
     Ledger::record($fo, ['method' => 'cash', 'amount' => '2000']);
     $deliver($fo);
+    $fl = Referrals::list($ritika)[0];
+    $assert->that('referral list: reward received, usable after the return window', $fl['state'] === 'hold' && $fl['coins'] === 500 && $fl['until'] !== null
+        && str_starts_with(Referrals::label($fl), 'Reward received · usable from '));
     $assert->that('referral: both paid on the first delivered order', DB::table('coin_ledger')->where('ref', 'referral:1:referrer')->value('coins') == 500
         && DB::table('coin_ledger')->where('ref', 'referral:1:referred')->value('coins') == 250 && Referrals::list($ritika)[0]['name'] === 'Arjun D.');
 
@@ -265,6 +270,13 @@ return function (Assert $assert): void {
     $assert->that('account menu: Wallet (with balance), Rewards, Refer & earn', str_contains($acct, store_url('/wallet/shop') . '"') && str_contains($acct, '>Rewards<') && str_contains($acct, 'Refer &amp; earn'));
     $html = $get('/wallet/refer')->getContent();
     $assert->that('refer: QR, link, WhatsApp share', str_contains($html, 'id="referQr"') && str_contains($html, '/r/' . Referrals::code($friend)) && str_contains($html, 'wa.me/?text=') && str_contains($html, 'qrcode.min.js'));
+    $sess = session()->get(CustomerAuth::SESSION);
+    $ru = DB::selectOne('SELECT u.id, u.session_version FROM customers c JOIN users u ON u.id = c.user_id WHERE c.id = ?', [$ritika]);
+    session()->put(CustomerAuth::SESSION, ['id' => (int) $ru['id'], 'ver' => (int) $ru['session_version']] + (is_array($sess) ? $sess : []));
+    $html = $get('/wallet/refer')->getContent();
+    session()->put(CustomerAuth::SESSION, $sess);
+    $assert->that('refer: friends list shows whose reward came (summary + status)', str_contains($html, 'id="friends"') && str_contains($html, 'Reward came')
+        && str_contains($html, 'Arjun D.') && str_contains($html, 'Reward received · usable from'));
     $html = $get('/wallet/buy')->getContent();
     $assert->that('buy: packs + payment window with the amount form', str_contains($html, 'name="pack"') && str_contains($html, 'data-form="#buyForm"') && str_contains($html, '+10% bonus'));
     $assert->that('history + shop render', str_contains($get('/wallet/history')->getContent(), 'Coin purchases') && str_contains($get('/wallet/shop')->getContent(), 'My vouchers'));

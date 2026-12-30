@@ -134,15 +134,82 @@ final class Referrals
         return $done;
     }
 
-    /** @return list<array{name:string, status:string, coins:int, date:string}> */
+    /**
+     * The customer's referred friends, newest first, each with where its reward stands:
+     *   paid      reward received and usable
+     *   hold      reward received, usable after the return window (until = that date)
+     *   void      the qualifying order was returned, reward taken back
+     *   missed    first delivered order was under referral_min_order: this friend earns no reward
+     *   ordered   an order is on its way: reward when it is delivered
+     *   waiting   signed up, no order yet
+     *
+     * @return list<array{name:string, status:string, state:string, coins:int, joined:string, date:string, until:?string}>
+     */
     public static function list(int $customerId): array
     {
-        return array_map(static fn(array $r): array => [
-            'name' => self::mask((string) $r['name']),
-            'status' => $r['status'],
-            'coins' => (int) $r['referrer_coins'],
-            'date' => (string) ($r['rewarded_at'] ?: $r['created_at']),
-        ], DB::select('SELECT r.*, c.name FROM coin_referrals r LEFT JOIN customers c ON c.id = r.referred_id WHERE r.referrer_id = ? ORDER BY r.id DESC LIMIT 50', [$customerId]));
+        $now = date('Y-m-d H:i:s');
+        $out = [];
+        $rows = DB::select("SELECT r.*, c.name,
+                    (SELECT COUNT(*) FROM orders o WHERE o.customer_id = r.referred_id AND o.order_status = 'delivered') AS delivered,
+                    (SELECT COUNT(*) FROM orders o WHERE o.customer_id = r.referred_id AND o.order_status NOT IN ('delivered', 'rejected')) AS open_orders
+                 FROM coin_referrals r LEFT JOIN customers c ON c.id = r.referred_id
+                 WHERE r.referrer_id = ? ORDER BY r.id DESC LIMIT 200", [$customerId]);
+        // The referrer's reward lot of each rewarded friend (ledger ref referral:<id>:referrer).
+        $lots = [];
+        $refs = array_map(static fn(array $r): string => 'referral:' . $r['id'] . ':referrer', array_filter($rows, static fn(array $r): bool => $r['status'] === 'rewarded'));
+        if ($refs !== []) {
+            foreach (DB::select('SELECT g.ref, l.status, l.available_at FROM coin_ledger g JOIN coin_lots l ON l.id = g.lot_id WHERE g.ref IN (' . implode(',', array_fill(0, count($refs), '?')) . ')', array_values($refs)) as $l) {
+                $lots[(string) $l['ref']] = $l;
+            }
+        }
+        foreach ($rows as $r) {
+            $lot = $lots['referral:' . $r['id'] . ':referrer'] ?? null;
+            $r['lot_status'] = $lot['status'] ?? null;
+            $r['lot_at'] = $lot['available_at'] ?? null;
+            $until = null;
+            if ($r['status'] === 'rewarded') {
+                if ($r['lot_status'] === 'void') {
+                    $state = 'void';
+                } elseif ($r['lot_at'] !== null && (string) $r['lot_at'] > $now) {
+                    $state = 'hold';
+                    $until = (string) $r['lot_at'];
+                } else {
+                    $state = 'paid';
+                }
+            } elseif ((int) $r['delivered'] > 0) {
+                $state = 'missed';
+            } elseif ((int) $r['open_orders'] > 0) {
+                $state = 'ordered';
+            } else {
+                $state = 'waiting';
+            }
+            $out[] = [
+                'name' => self::mask((string) $r['name']),
+                'status' => (string) $r['status'],
+                'state' => $state,
+                'coins' => $state === 'void' ? 0 : (int) $r['referrer_coins'],
+                'joined' => (string) $r['created_at'],
+                'date' => (string) ($r['rewarded_at'] ?: $r['created_at']),
+                'until' => $until,
+            ];
+        }
+
+        return $out;
+    }
+
+    /** Short label for a friend's state (Referrals::list), for the store and admin. */
+    public static function label(array $f, ?float $minOrder = null): string
+    {
+        $min = $minOrder ?? (float) Settings::get('referral_min_order');
+
+        return match ($f['state']) {
+            'paid' => 'Reward received',
+            'hold' => 'Reward received · usable from ' . date('j M', strtotime((string) $f['until'])),
+            'void' => 'Order returned · reward taken back',
+            'missed' => 'First order under ₹' . number_format($min) . ' · no reward',
+            'ordered' => 'Order on the way · reward on delivery',
+            default => 'Signed up · no order yet',
+        };
     }
 
     /** "Ritika Sen" → "Ritika S." */
