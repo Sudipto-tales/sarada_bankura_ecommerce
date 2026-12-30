@@ -260,6 +260,9 @@ return function (Assert $assert): void {
     $assert->that('wallet: balance card, quick actions, milestones, coin shop rail', str_contains($html, 'data-wallet-balance') && str_contains($html, 'Refer &amp; earn')
         && str_contains($html, 'Spend milestones') && str_contains($html, 'Free soap dish') && str_contains($html, 'Coin <span class="accent">shop'));
     $assert->that('tab bar: Wallet tab with the balance badge', str_contains($html, 'href="' . store_url('/wallet') . '" class="tab-i" aria-current="page"') && str_contains($html, 'data-coin-badge'));
+    $assert->that('wallet: earned / used breakdown + invite code on the main page', str_contains($html, 'Coins earned') && str_contains($html, 'Coin shop rewards') && str_contains($html, 'Pack bonus') && str_contains($html, 'Your invite code'));
+    $acct = $get('/account')->getContent();
+    $assert->that('account menu: Wallet (with balance), Rewards, Refer & earn', str_contains($acct, store_url('/wallet/shop') . '"') && str_contains($acct, '>Rewards<') && str_contains($acct, 'Refer &amp; earn'));
     $html = $get('/wallet/refer')->getContent();
     $assert->that('refer: QR, link, WhatsApp share', str_contains($html, 'id="referQr"') && str_contains($html, '/r/' . Referrals::code($friend)) && str_contains($html, 'wa.me/?text=') && str_contains($html, 'qrcode.min.js'));
     $html = $get('/wallet/buy')->getContent();

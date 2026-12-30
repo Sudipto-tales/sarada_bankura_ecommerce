@@ -163,6 +163,31 @@ $rewardCard = static function (array $r, ?array $balance, bool $signedIn) use ($
   </section>
   <?php endif; ?>
 
+  <?php if ($signedIn && $breakdown): $names = ['buy' => ['Bought', 'wallet'], 'cashback' => ['Coins back on orders', 'badge-percent'], 'milestone' => ['Spend milestones', 'trophy'],
+      'streak' => ['Monthly streaks', 'flame'], 'referral' => ['Friends you referred', 'users'], 'welcome' => ['Welcome bonus', 'party-popper'], 'bonus' => ['Pack bonus', 'sparkles'],
+      'refund' => ['Coins returned', 'undo-2'], 'adjust' => ['From our team', 'heart-handshake'], 'voucher' => ['Unused vouchers', 'ticket'],
+      'order' => ['Paid on orders', 'shopping-bag'], 'shop' => ['Coin shop rewards', 'gift'], 'expire' => ['Expired', 'hourglass'], 'void' => ['Taken back (returns)', 'package-x']]; ?>
+  <section class="mt-4 grid md:grid-cols-2 gap-4" aria-label="Coins at a glance">
+    <?php foreach ([['earned', 'Coins earned', 'text-teal', '+'], ['spent', 'Coins used', 'text-ink', '−']] as [$k, $label, $tone, $sign]): $rowsB = $breakdown[$k]; ?>
+    <div class="bg-white rounded-[24px] border border-ink/5 p-5 sm:p-6">
+      <div class="flex items-center justify-between"><h2 class="font-semibold text-[16px]"><?= e($label) ?></h2><b class="tabular-nums <?= $tone ?>"><?= $sign . $fmt($breakdown[$k . '_total']) ?></b></div>
+      <?php if ($rowsB): ?><ul class="mt-2 divide-y divide-ink/5"><?php foreach ($rowsB as $src => $c): [$nm, $ic] = $names[$src] ?? [ucfirst($src), 'circle']; ?>
+        <li class="flex items-center gap-3 py-2.5"><span class="w-8 h-8 rounded-full bg-cream grid place-items-center <?= $tone ?>"><?= store_icon($ic, '!w-4 !h-4') ?></span><span class="flex-1 text-[14px]"><?= e($nm) ?></span><span class="text-[12px] text-ink-400"><?= e(store_inr(Wallet::value($c))) ?></span><b class="tabular-nums text-[14px] <?= $tone ?>"><?= $sign . $fmt($c) ?></b></li>
+      <?php endforeach; ?></ul>
+      <?php else: ?><p class="mt-2 text-[13.5px] text-ink-500"><?= $k === 'earned' ? 'Nothing yet — your first delivered order earns coins.' : 'You haven’t used any coins yet. Use them at checkout or in the coin shop.' ?></p><?php endif; ?>
+    </div>
+    <?php endforeach; ?>
+  </section>
+  <?php if ($code !== null): ?>
+  <section class="mt-4 bg-white rounded-[24px] border border-ink/5 p-5 sm:p-6 flex flex-wrap items-center gap-4">
+    <span class="w-12 h-12 rounded-2xl bg-teal text-cream grid place-items-center shrink-0"><?= store_icon('qr-code') ?></span>
+    <div class="flex-1 min-w-[200px]"><h2 class="font-semibold text-[16px]">Your invite code <span class="tracking-wide text-teal"><?= e($code) ?></span></h2>
+      <p class="text-[13px] text-ink-500"><?= count($friends) ?> friend<?= count($friends) === 1 ? '' : 's' ?> joined · <?= count(array_filter($friends, fn ($f) => $f['status'] === 'rewarded')) ?> ordered · you earned <?= $fmt(array_sum(array_column($friends, 'coins'))) ?> coins</p></div>
+    <a href="<?= e(store_url('/wallet/refer')) ?>" class="btn btn-dark !h-11">Show QR &amp; share</a>
+  </section>
+  <?php endif; ?>
+  <?php endif; ?>
+
   <?php if ($rewards): ?>
   <section class="mt-8">
     <div class="flex items-end justify-between gap-3"><h2 class="font-display text-[26px]">Coin <span class="accent">shop</span></h2><a href="<?= e(store_url('/wallet/shop')) ?>" class="text-[13.5px] font-semibold text-teal">See all</a></div>

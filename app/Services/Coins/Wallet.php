@@ -121,6 +121,31 @@ final class Wallet
         return ['earned' => (int) ($r['earned'] ?? 0), 'used' => (int) ($r['used'] ?? 0)];
     }
 
+    /**
+     * Where the coins came from and where they went (wallet "at a glance").
+     *
+     * @return array{earned: array<string,int>, spent: array<string,int>, earned_total:int, spent_total:int}
+     */
+    public static function breakdown(int $customerId): array
+    {
+        $earned = [];
+        $spent = [];
+        foreach (DB::select('SELECT type, source, SUM(coins) AS c FROM coin_ledger WHERE customer_id = ? GROUP BY type, source', [$customerId]) as $r) {
+            $c = (int) $r['c'];
+            if ($c > 0) {
+                $k = $r['type'] === 'buy' ? 'buy' : ($r['type'] === 'refund' ? 'refund' : (string) ($r['source'] ?: $r['type']));
+                $earned[$k] = ($earned[$k] ?? 0) + $c;
+            } elseif ($c < 0) {
+                $k = match ($r['type']) { 'spend' => 'order', 'redeem' => 'shop', 'expire' => 'expire', 'void' => 'void', default => 'adjust' };
+                $spent[$k] = ($spent[$k] ?? 0) - $c;
+            }
+        }
+        arsort($earned);
+        arsort($spent);
+
+        return ['earned' => $earned, 'spent' => $spent, 'earned_total' => array_sum($earned), 'spent_total' => array_sum($spent)];
+    }
+
     /* ============================================================ write */
 
     /**
