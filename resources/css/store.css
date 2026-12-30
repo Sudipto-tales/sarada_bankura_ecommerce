@@ -164,6 +164,13 @@
   @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .tabbar, .buybar { background: rgba(251,249,245,.97); } }
   @media (min-width: 1024px) { .has-tabbar { padding-bottom: 0; } .tabbar { display: none; } }
   .is-app .has-tabbar { padding-bottom: calc(92px + var(--sa-b, env(safe-area-inset-bottom))); }
+  /* The room kept for the floating tab bar / cart pill goes inside the dark footer, not under it
+     (else a cream strip shows below the footer on phones and tablets). */
+  @media (max-width: 1023.98px) {
+    body:has(> .site-foot) { padding-bottom: 0; }
+    .has-tabbar > .site-foot { padding-bottom: calc(92px + var(--sa-b, env(safe-area-inset-bottom))); }
+    body.pb-20 > .site-foot { padding-bottom: calc(5rem + var(--sa-b, env(safe-area-inset-bottom))); }
+  }
   .is-app .tabbar { display: grid; }
 
   .buybar { padding-bottom: calc(10px + var(--sa-b, env(safe-area-inset-bottom))); background: rgba(255,255,255,.72);

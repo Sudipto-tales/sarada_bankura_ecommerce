@@ -69,7 +69,7 @@ $sumCls = 'flex items-center justify-between gap-2 font-semibold cursor-pointer 
           <summary class="<?= $sumCls ?>">Category<?= store_icon('chevron-down') ?></summary>
           <ul class="mt-3 space-y-0.5 text-[14px]">
             <li><a href="<?= e($catLink(null, null)) ?>" class="flex justify-between py-1.5 <?= $current === null ? $on : $off ?>">All stone<span class="text-ink-300 text-[12px]"><?= (int) $total ?></span></a></li>
-            <?php foreach (array_merge($tree, $origins) as $t): ?>
+            <?php foreach (\App\Services\Store\Catalog::byCount(array_merge($tree, $origins)) as $t): ?>
             <li>
               <a href="<?= e($catLink($t, null)) ?>" class="flex justify-between py-1.5 <?= $top && $top['id'] === $t['id'] && !$room ? $on : $off ?>"><?= e($t['name']) ?><span class="text-ink-300 text-[12px]"><?= (int) $t['count'] ?></span></a>
               <?php if ($top && $top['id'] === $t['id'] && $t['children'] !== []): ?>

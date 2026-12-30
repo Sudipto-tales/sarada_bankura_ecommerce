@@ -32,12 +32,12 @@ final class Catalog
             return self::buildChrome();
         }
 
-        return cache()->remember('store.chrome.v2', $ttl, fn () => self::buildChrome());
+        return cache()->remember('store.chrome.v3', $ttl, fn () => self::buildChrome());
     }
 
     public static function forgetChrome(): void
     {
-        cache()->forget('store.chrome.v2');
+        cache()->forget('store.chrome.v3');
     }
 
     /** @return array<string,mixed> */
@@ -60,7 +60,7 @@ final class Catalog
     }
 
     /**
-     * Visible top-level categories (sorted) each with visible children; counts are distinct listed
+     * Visible top-level categories, most products first, each with visible children (same order); counts are distinct listed
      * products in the category or any child.
      *
      * @return list<array<string,mixed>>
@@ -110,11 +110,24 @@ final class Catalog
         }
         foreach ($byParent as $pid => $kids) {
             if (isset($tops[$pid])) {
-                $tops[$pid]['children'] = $kids;
+                $tops[$pid]['children'] = self::byCount($kids);
             }
         }
 
-        return array_values($tops);
+        return self::byCount(array_values($tops));
+    }
+
+    /**
+     * Most products first; ties keep the admin order (sort, name). usort is stable on PHP 8.
+     *
+     * @param list<array<string,mixed>> $cats
+     * @return list<array<string,mixed>>
+     */
+    public static function byCount(array $cats): array
+    {
+        usort($cats, static fn (array $a, array $b): int => (int) $b['count'] <=> (int) $a['count']);
+
+        return $cats;
     }
 
     /**

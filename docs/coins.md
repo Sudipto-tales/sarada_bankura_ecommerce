@@ -47,6 +47,12 @@ the link (vendored qrcodejs), Copy, WhatsApp and Web Share. Opening the link kee
 `ms_ref` cookie for 30 days. Creating an account links the new customer (`coin_referrals`). Self-referral,
 a second referral and customers who already have orders are ignored.
 
+"Your friends" on `/wallet/refer` (and the admin customer's coin card) shows every referred friend with
+where the reward stands (`Referrals::list` → `state`, `Referrals::label`), summed as **Reward came /
+Not yet / No reward**: `paid` (usable), `hold` (usable after the return window), `ordered` (order on the
+way), `waiting` (no order yet), `missed` (first delivered order under `referral_min_order`, so no
+reward) and `void` (that order was returned, reward taken back).
+
 ## Buying coins
 
 `/wallet/buy`: packs or a custom amount between `buy_min` and `buy_max`. It opens the normal payment

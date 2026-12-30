@@ -27,7 +27,7 @@ if (\App\Services\Store\AppMode::active()):
   </div>
 </footer>
 <?php return; endif; ?>
-<footer class="mt-24 bg-ink text-cream/75">
+<footer class="site-foot mt-24 bg-ink text-cream/75">
   <div class="wrap py-14 grid grid-cols-2 lg:grid-cols-12 gap-10">
     <div class="col-span-2 lg:col-span-4">
       <div class="flex items-center gap-3">

@@ -248,17 +248,51 @@ $rewardCard = static function (array $r, ?array $balance, bool $signedIn) use ($
           <?php endforeach; ?>
         </ol>
       </div>
-      <div class="bg-white rounded-[24px] border border-ink/5 p-5 sm:p-6">
-        <h2 class="font-semibold text-[16px]">Your friends</h2>
-        <?php if ($friends): ?>
-        <ul class="mt-2 divide-y divide-ink/5"><?php foreach ($friends as $f): ?>
-          <li class="py-3 flex items-center gap-3"><span class="w-9 h-9 rounded-full bg-cream grid place-items-center font-semibold text-[13px]"><?= e(mb_substr($f['name'], 0, 1)) ?></span>
-            <span class="flex-1"><b class="block text-[14px]"><?= e($f['name']) ?></b><span class="block text-[12px] text-ink-400"><?= e(date('j M Y', strtotime($f['date']))) ?></span></span>
-            <?= $f['status'] === 'rewarded' ? '<b class="text-teal text-[14px]">+' . $fmt($f['coins']) . '</b>' : '<span class="text-[12px] font-semibold text-[#8a6a35] bg-[#FBEFD5] rounded-md px-2 py-0.5">Joined · waiting for first order</span>' ?></li>
-        <?php endforeach; ?></ul>
-        <?php else: ?><p class="mt-2 text-[14px] text-ink-500">No friends yet. Share your link to start earning.</p><?php endif; ?>
-      </div>
     </div>
+  </section>
+
+  <?php
+  // Your friends: who has earned you coins, who is on the way, who will not (Referrals::list states).
+  $fGroups = ['earned' => ['paid', 'hold'], 'pending' => ['ordered', 'waiting'], 'none' => ['missed', 'void']];
+  $fIn = fn (string $g) => array_values(array_filter($friends, fn ($f) => in_array($f['state'], $fGroups[$g], true)));
+  $fTone = ['paid' => 'bg-teal-50 text-teal', 'hold' => 'bg-teal-50 text-teal', 'ordered' => 'bg-[#E6EEF9] text-[#2F5E9E]',
+            'waiting' => 'bg-[#FBEFD5] text-[#8a6a35]', 'missed' => 'bg-ink/5 text-ink-500', 'void' => 'bg-[#FBE4DF] text-[#A3412E]'];
+  $fIcon = ['paid' => 'circle-check', 'hold' => 'hourglass', 'ordered' => 'truck', 'waiting' => 'user-check', 'missed' => 'circle-minus', 'void' => 'undo-2'];
+  ?>
+  <section id="friends" class="mt-4 bg-white rounded-[24px] border border-ink/5 p-5 sm:p-6">
+    <div class="flex flex-wrap items-end justify-between gap-2">
+      <h2 class="font-semibold text-[16px]">Your friends <span class="text-ink-400 font-normal">(<?= count($friends) ?>)</span></h2>
+      <p class="text-[12.5px] text-ink-500">You get <?= $fmt($s['referrer_coins']) ?> coins when a friend’s first order of <?= store_inr($s['referral_min_order']) ?>+ is delivered.</p>
+    </div>
+    <?php if ($friends): ?>
+    <div class="mt-4 grid grid-cols-3 gap-2 sm:gap-3">
+      <?php foreach ([['earned', 'Reward came', 'bg-teal-50', 'text-teal'], ['pending', 'Not yet', 'bg-[#FBEFD5]/60', 'text-[#8a6a35]'], ['none', 'No reward', 'bg-ink/[.04]', 'text-ink-500']] as [$g, $t, $bg, $fg]):
+        $list = $fIn($g); ?>
+      <div class="rounded-2xl <?= $bg ?> px-3 py-3 sm:px-4">
+        <p class="text-[12px] font-semibold <?= $fg ?>"><?= e($t) ?></p>
+        <p class="mt-0.5 font-display text-[26px] leading-none"><?= count($list) ?></p>
+        <p class="mt-1 text-[11.5px] text-ink-500"><?= $g === 'earned' ? '+' . $fmt(array_sum(array_column($list, 'coins'))) . ' coins' : ($g === 'pending' ? 'waiting for an order' : 'won’t earn coins') ?></p>
+      </div>
+      <?php endforeach; ?>
+    </div>
+    <ul class="mt-4 divide-y divide-ink/5"><?php foreach ($friends as $f): ?>
+      <li class="py-3 flex items-center gap-3">
+        <span class="w-10 h-10 rounded-full bg-cream grid place-items-center font-semibold text-[14px] shrink-0"><?= e(mb_strtoupper(mb_substr($f['name'], 0, 1))) ?></span>
+        <span class="flex-1 min-w-0">
+          <b class="block text-[14px] truncate"><?= e($f['name']) ?></b>
+          <span class="mt-1 inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11.5px] font-semibold <?= $fTone[$f['state']] ?>"><?= store_icon($fIcon[$f['state']], '!w-3.5 !h-3.5') ?><?= e(\App\Services\Coins\Referrals::label($f, (float) $s['referral_min_order'])) ?></span>
+          <span class="block mt-1 text-[11.5px] text-ink-400">Joined <?= e(date('j M Y', strtotime($f['joined']))) ?><?= in_array($f['state'], ['paid', 'hold', 'void'], true) ? ' · ordered ' . e(date('j M Y', strtotime($f['date']))) : '' ?></span>
+        </span>
+        <?php if (in_array($f['state'], ['paid', 'hold'], true)): ?>
+        <b class="text-teal text-[15px] shrink-0">+<?= $fmt($f['coins']) ?></b>
+        <?php elseif ($f['state'] === 'void'): ?>
+        <s class="text-ink-300 text-[14px] shrink-0">+<?= $fmt($s['referrer_coins']) ?></s>
+        <?php else: ?>
+        <span class="text-ink-300 text-[14px] shrink-0">—</span>
+        <?php endif; ?>
+      </li>
+    <?php endforeach; ?></ul>
+    <?php else: ?><p class="mt-2 text-[14px] text-ink-500">No friends yet. Share your link to start earning.</p><?php endif; ?>
   </section>
 
 <?php elseif ($section === 'shop'): ?>

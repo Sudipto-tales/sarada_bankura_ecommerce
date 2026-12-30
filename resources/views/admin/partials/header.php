@@ -184,14 +184,18 @@ try {
       <span class="tb-ic" style="background:#dff3e9;color:#1f7a53"><i data-lucide="package"></i></span>
       <span><small>Products</small><b><?= number_format($hdr['products']) ?></b></span>
     </a>
+    <?php if ($hdr['draft'] > 0): ?>
     <a class="tb-chip" href="<?= route('admin.products.index') ?>?status=draft">
       <span class="tb-ic" style="background:#ffe8a1;color:#91670a"><i data-lucide="file-pen"></i></span>
       <span><small>Drafts</small><b><?= number_format($hdr['draft']) ?></b></span>
     </a>
+    <?php endif; ?>
+    <?php if ($hdr['coming_soon'] > 0): ?>
     <a class="tb-chip" href="<?= route('admin.products.index') ?>?status=coming_soon">
       <span class="tb-ic" style="background:#fbe1dc;color:#c2523c"><i data-lucide="clock"></i></span>
       <span><small>Coming soon</small><b><?= number_format($hdr['coming_soon']) ?></b></span>
     </a>
+    <?php endif; ?>
     <?php if ($ordPending > 0): ?>
     <a class="tb-chip" href="<?= route('admin.orders') ?>?status=pending">
       <span class="tb-ic" style="background:#fff0bf;color:#91670a"><i data-lucide="receipt-text"></i></span>
@@ -210,11 +214,13 @@ try {
       <span><small>Refund due</small><b><?= number_format($pay['refund']) ?></b></span>
     </a>
     <?php endif; ?>
-    <?php if ($stk['tracked'] > 0): ?>
+    <?php if ($stk['tracked'] > 0 && $stk['low'] > 0): ?>
     <a class="tb-chip" href="<?= route('admin.inventory.stock') ?>?status=low">
       <span class="tb-ic" style="background:#fdeccb;color:#a66a09"><i data-lucide="trending-down"></i></span>
       <span><small>Low stock</small><b><?= number_format($stk['low']) ?></b></span>
     </a>
+    <?php endif; ?>
+    <?php if ($stk['tracked'] > 0 && $stk['out'] > 0): ?>
     <a class="tb-chip" href="<?= route('admin.inventory.stock') ?>?status=out">
       <span class="tb-ic" style="background:#f6dcd6;color:#b33b24"><i data-lucide="package-x"></i></span>
       <span><small>Out of stock</small><b><?= number_format($stk['out']) ?></b></span>
