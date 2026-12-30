@@ -2,6 +2,7 @@
 # Install this project's cron jobs (idempotent):
 #   inventory:check   every 15 min — stock alerts + notification cleanup
 #   payments:expire   every 5 min  — mark payment windows that ran out as failed attempts
+#   coins:expire      daily 02:15  — expire free coins past their date, release stale coin holds
 #
 #   bin/install-cron.sh            install any job that is not present yet
 #   bin/install-cron.sh --remove   remove the jobs this project installed
@@ -21,6 +22,7 @@ PHP_BIN="$(command -v php || true)"
 JOBS=(
   "inventory-check|*/15 * * * *|vayu inventory:check --quiet"
   "payments-expire|*/5 * * * *|vayu payments:expire --quiet"
+  "coins-expire|15 2 * * *|vayu coins:expire --quiet"
 )
 
 # Read the existing crontab (empty if the user has none yet).

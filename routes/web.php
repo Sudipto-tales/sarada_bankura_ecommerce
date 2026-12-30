@@ -96,6 +96,17 @@ $router->group(['middleware' => [\App\Middleware\StoreOpen::class, \App\Middlewa
     $router->post('/account/addresses/{id}', [$acct, 'saveAddress'])->name('store.account.address.update')->middleware($need);
     $router->post('/account/addresses/{id}/default', [$acct, 'defaultAddress'])->name('store.account.address.default')->middleware($need);
     $router->post('/account/addresses/{id}/delete', [$acct, 'deleteAddress'])->name('store.account.address.delete')->middleware($need);
+    // Sarada Coins wallet (docs/coins.md). /wallet itself works signed out (explains + sign-in); the rest needs an account.
+    $wal = \App\Controllers\Store\WalletController::class;
+    $router->get('/wallet', [$wal, 'show'])->name('store.wallet');
+    $router->get('/wallet/history', [$wal, 'history'])->name('store.wallet.history')->middleware($need);
+    $router->get('/wallet/refer', [$wal, 'refer'])->name('store.wallet.refer')->middleware($need);
+    $router->get('/wallet/shop', [$wal, 'shop'])->name('store.wallet.shop');
+    $router->post('/wallet/shop/{id}', [$wal, 'redeem'])->name('store.wallet.redeem')->middleware([$need, 'throttle:20,1']);
+    $router->post('/wallet/vouchers/{id}', [$wal, 'applyVoucher'])->name('store.wallet.voucher')->middleware($need);
+    $router->get('/wallet/buy', [$wal, 'buy'])->name('store.wallet.buy')->middleware($need);
+    $router->post('/wallet/buy', [$wal, 'buyStart'])->name('store.wallet.buy.start')->middleware([$need, 'throttle:20,1']);
+    $router->get('/r/{code}', [$wal, 'referral'])->name('store.referral')->middleware('throttle:60,1');
 });
 
 $router->get('/hello/{name?}', [WelcomeController::class, 'hello'])->name('hello');
@@ -282,6 +293,17 @@ $router->group(['prefix' => 'admin', 'middleware' => [\App\Middleware\AdminAuth:
     $router->get('/orders/{id}/invoice', [OrderDocumentController::class, 'invoice'])->name('admin.orders.invoice');
     $router->get('/orders/{id}/packing-slip', [OrderDocumentController::class, 'packingSlip'])->name('admin.orders.slip');
 
+    // Sarada Coins (docs/coins.md): settings + tiers, coin shop, customer wallets, coin purchases.
+    $coin = \App\Controllers\Admin\CoinController::class;
+    $router->get('/coins', [$coin, 'index'])->name('admin.coins');
+    $router->post('/coins/settings', [$coin, 'saveSettings'])->name('admin.coins.settings');
+    $router->post('/coins/milestones', [$coin, 'saveMilestones'])->name('admin.coins.milestones');
+    $router->get('/coins/rewards', [$coin, 'rewards'])->name('admin.coins.rewards');
+    $router->post('/coins/rewards', [$coin, 'saveReward'])->name('admin.coins.rewards.store');
+    $router->post('/coins/rewards/{id}', [$coin, 'saveReward'])->name('admin.coins.rewards.update');
+    $router->get('/coins/wallets', [$coin, 'wallets'])->name('admin.coins.wallets');
+    $router->get('/coins/wallets/{id}', [$coin, 'wallet'])->name('admin.coins.wallet');
+    $router->post('/coins/wallets/{id}/adjust', [$coin, 'adjust'])->name('admin.coins.adjust');
     // Payments (Stage 5) — fixed paths before /payments/{id}.
     $router->get('/payments', [PaymentController::class, 'index'])->name('admin.payments');
     $router->get('/payments/accounts', [PaymentAccountController::class, 'index'])->name('admin.payments.accounts');

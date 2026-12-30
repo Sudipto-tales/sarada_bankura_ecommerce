@@ -130,6 +130,7 @@ try {
         <a class="subitem<?= $nav('payments.accounts') ?>" href="<?= route('admin.payments.accounts') ?>">Receiving accounts</a>
       </div>
     </details>
+    <?php if (\App\Services\AdminAccess\Guard::can('payments.view') && \App\Services\Coins\Settings::ready()): ?><a class="navitem<?= $nav('coins') ?>" href="<?= route(\App\Services\AdminAccess\Guard::can('settings.payment') ? 'admin.coins' : 'admin.coins.wallets') ?>" title="Coins"><i data-lucide="coins"></i><span>Coins</span></a><?php endif; ?>
     <a class="navitem<?= $nav('enquiries') ?>" href="<?= route('admin.enquiries') ?>" title="Enquiries"><i data-lucide="clipboard-list"></i><span>Enquiries</span><?php if ($enqNew): ?><em class="nav-badge"><?= $enqNew > 99 ? '99+' : $enqNew ?></em><?php endif; ?></a>
     <details class="navgroup"<?= $customersOpen ? ' open' : '' ?>>
       <summary class="navitem<?= $customersOpen ? ' current' : '' ?>" title="Customers"><i data-lucide="users"></i><span>Customers</span><i data-lucide="chevron-down" class="chev"></i></summary>

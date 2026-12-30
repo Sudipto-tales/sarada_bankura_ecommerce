@@ -43,6 +43,15 @@ class CheckoutController
         }
 
         $bag = PaymentMethods::forBag($sum['lines'], (float) $sum['totals']['total']);
+        // Sarada Coins (docs/coins.md): what coins can pay with each method, and the vouchers to pick.
+        $cid = (int) (Context::customer()['customer_id'] ?? 0);
+        $t = $sum['totals'];
+        $coin = null;
+        if ($cid > 0 && \App\Services\Coins\Settings::on()) {
+            $due = ['cash' => (float) $t['advance'], 'upi' => (float) $t['total'], 'netbanking' => (float) $t['total'], 'emi' => 0.0];
+            $coin = ['plans' => \App\Services\Coins\Pay::plans($cid, (float) $t['total'], $due), 'check' => \App\Services\Coins\Pay::plan($cid, (float) $t['total'], (float) $t['total']),
+                'vouchers' => \App\Services\Coins\Shop::vouchers($cid, true), 'earn' => \App\Services\Coins\Rewards::estimate((float) $t['total'])];
+        }
 
         return View::page('store.checkout', $sum + [
             'states' => Checkout::STATES,
@@ -54,6 +63,7 @@ class CheckoutController
             'rails' => array_keys(PaymentMethods::rails()),
             'prefill' => self::prefill(),
             'account' => self::account(),
+            'coin' => $coin,
         ], [
             'title' => 'Checkout',
             'layout' => 'minimal',
@@ -75,6 +85,11 @@ class CheckoutController
                 return $request->wantsJson() ? json(['ok' => true, 'redirect' => $to]) : redirect($to);
             }
             $a = Checkout::start($in, $request->ip(), (string) $request->header('User-Agent'));
+            if (isset($a['redirect'])) { // paid fully with coins: the order exists already
+                session()->flash('order_placed', $a['order_number']);
+
+                return $request->wantsJson() ? json(['ok' => true, 'redirect' => $a['redirect']]) : redirect($a['redirect']);
+            }
         } catch (ValidationException $e) {
             if (!$request->wantsJson()) {
                 throw $e; // redirect back with errors + old input

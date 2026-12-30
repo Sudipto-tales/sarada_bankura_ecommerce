@@ -97,7 +97,9 @@ class PaymentController
         ] : null, 'proof' => $proof ? [
             'url' => route('admin.media.file', ['id' => $proof['id']]), 'thumb' => route('admin.media.file', ['id' => $proof['id']]) . ($proof['thumb_path'] ? '?thumb=1' : ''),
             'image' => $proof['kind'] === 'image', 'name' => $proof['original_name'],
-        ] : null, 'duplicates' => Ledger::duplicateReference($a['payer_reference'], (int) $a['id']),
+        ] : null, 'coins' => $a['context'] === 'coins' && ($co = \App\Services\Coins\Purchases::forAttempt((int) $a['id'])) !== null
+            ? ['number' => $co['number'], 'coins' => number_format((int) $co['coins'] + (int) $co['bonus_coins'])] : null,
+        'duplicates' => Ledger::duplicateReference($a['payer_reference'], (int) $a['id']),
             'verify_url' => route('admin.payments.attempts.verify', ['id' => $a['id']]),
             'reject_url' => route('admin.payments.attempts.reject', ['id' => $a['id']]),
         ]);

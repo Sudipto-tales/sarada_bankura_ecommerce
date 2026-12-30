@@ -63,8 +63,9 @@ return function (Assert $assert): void {
         && str_contains($html, 'Visit showroom') && !str_contains($html, 'Track your order') && str_contains($html, 'app-hide relative'));
     $assert->that('app: brands tab not marked, still 5 tabs', substr_count($html, 'class="tab-i"') === 5 && !str_contains($html, 'class="tab-i" aria-current'));
 
-    $html = $router->dispatch($req('/saved'))->getContent();
-    $assert->that('tab bar: active tab marked', (bool) preg_match('#href="[^"]*/saved" class="tab-i" aria-current="page"#', $html));
+    $html = $router->dispatch($req('/wallet'))->getContent();
+    $assert->that('tab bar: Wallet took Saved’s place, active tab marked', (bool) preg_match('#href="[^"]*/wallet" class="tab-i" aria-current="page"#', $html)
+        && !preg_match('#href="[^"]*/saved" class="tab-i"#', $html));
     AppMode::force(null);
 
     $res = $router->dispatch($req('/service-worker'));

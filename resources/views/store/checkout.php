@@ -10,6 +10,7 @@
  * @var array<string, array> $methods what this bag can be paid with (PaymentMethods::forBag) @var array<string,string> $missing why others can't
  * @var list<string> $rails upi / netbanking, for the cash advance
  * @var array<string,string> $prefill @var array|null $account {customer, addresses} when signed in (S5)
+ * @var array|null $coin Sarada Coins (docs/coins.md): plans per method, check (balance / reason), vouchers, earn
  */
 use App\Services\Order\DocumentService as Docs;
 use App\Services\Store\Purchasable;
@@ -29,6 +30,16 @@ $via = in_array(old('cash_via', ''), $rails, true) ? (string) old('cash_via') : 
 $billSame = (string) old('billing_same', '1') !== '0';
 $balance = round($totals['total'] - $totals['advance'], 2);
 $payNow = ['cash' => store_inr($totals['advance']), 'upi' => store_inr($totals['total']), 'netbanking' => store_inr($totals['total']), 'emi' => store_inr(0)];
+$rawNow = ['cash' => (float) $totals['advance'], 'upi' => (float) $totals['total'], 'netbanking' => (float) $totals['total'], 'emi' => 0.0];
+$coinJs = [];
+foreach ($coin['plans'] ?? [] as $code => $cp) {
+    $coinJs[$code] = ['n' => number_format($cp['coins']), 'v' => store_inr($cp['value']), 'coins' => $cp['coins'], 'now' => store_inr(max(0, $rawNow[$code] - $cp['value'])), 'all' => $cp['coins'] > 0 && $cp['value'] >= $rawNow[$code]];
+}
+$useCoins = (string) old('use_coins', '1') === '1';
+$cp0 = $coinJs[$payPick] ?? null;
+if ($useCoins && $cp0 && $cp0['coins'] > 0) {
+    $payNow0 = $cp0['now'];
+}
 $text = [ // title, what happens
     'cash' => ['Cash', (int) $advance_percent . '% now to book, then ' . store_inr($balance) . ' in cash at delivery.'],
     'upi' => ['UPI', 'GPay, PhonePe, Paytm or any UPI app.'],
@@ -153,6 +164,23 @@ $stateSelect = static function (string $name, string $selected, string $id) use 
           <p class="mt-2 text-[12.5px] text-ink-500">We’ll call the mobile number above. <?= e((string) $methods['emi']['settings']['company']) ?> decides on approval, interest and the monthly amount. Your order is confirmed after approval.</p>
         </fieldset>
         <?php endif; ?>
+        <?php if ($coin !== null): $bal = $coin['check']; ?>
+        <div class="mt-4 rounded-2xl border border-[#E9C46A]/60 bg-[#FFF8E6] p-4" id="coinBox">
+          <?php if ($coinJs !== [] && max(array_column($coinJs, 'coins')) > 0): ?>
+          <label class="flex items-center gap-3 cursor-pointer" data-coin-row<?= ($cp0['coins'] ?? 0) > 0 ? '' : ' hidden' ?>>
+            <input type="hidden" name="use_coins" value="0"><input type="checkbox" name="use_coins" value="1" id="useCoins"<?= $useCoins ? ' checked' : '' ?> class="w-5 h-5 accent-[#1E6E74]">
+            <span class="coin w-8 h-8" aria-hidden="true"></span>
+            <span class="flex-1 min-w-0"><b class="block text-[14.5px]">Use <span data-coin-n><?= e($cp0['n'] ?? '0') ?></span> coins <span class="text-teal">−<span data-coin-v><?= e($cp0['v'] ?? '₹0') ?></span></span></b>
+              <span class="block text-[12.5px] text-ink-500">Balance <?= number_format($bal['available']) ?> coins · up to <?= (int) \App\Services\Coins\Settings::get('max_percent') ?>% of the order</span></span>
+          </label>
+          <p class="text-[12.5px] text-ink-500" data-coin-none<?= ($cp0['coins'] ?? 0) > 0 ? ' hidden' : '' ?>>Coins can’t be used with this payment option.</p>
+          <?php else: ?>
+          <p class="flex items-center gap-3 text-[13.5px]"><span class="coin w-7 h-7" aria-hidden="true"></span><span><b><?= number_format($bal['available']) ?> coins</b> · <?= e((string) ($bal['reason'] ?? 'Coins can’t be used on this order.')) ?></span></p>
+          <?php endif; ?>
+          <?php if ($coin['earn'] > 0): ?><p class="mt-2 text-[12.5px] text-teal font-semibold flex items-center gap-1.5"><?= store_icon('sparkles', '!w-3.5 !h-3.5') ?> You’ll earn about <?= number_format($coin['earn']) ?> coins when this order is delivered.</p><?php endif; ?>
+        </div>
+        <script type="application/json" id="co-coins"><?= store_json($coinJs) ?></script>
+        <?php endif; ?>
         <p class="mt-4 text-[13px] text-ink-500 flex items-start gap-2" data-pay-proof<?= $payPick === 'emi' ? ' hidden' : '' ?>><?= store_icon('shield-check', 'text-teal shrink-0 mt-0.5') ?> After paying, enter your payment ID (UTR) or upload a screenshot. We check every payment by hand.</p>
         <?php endif; ?>
         <?php if ($missing): ?><ul class="mt-4 space-y-1 text-[13px] text-ink-500" data-pay-missing><?php foreach ($missing as $why): ?><li class="flex items-start gap-2"><?= store_icon('info', 'shrink-0 mt-0.5') ?> <?= e($why) ?></li><?php endforeach; ?></ul><?php endif; ?>
@@ -160,7 +188,7 @@ $stateSelect = static function (string $name, string $selected, string $id) use 
         <?= $err('terms') ?>
         <p id="coErr" class="mt-4 text-[13.5px] text-copper bg-copper-50 rounded-xl px-4 py-3" role="alert"<?= error('cart') === null ? ' hidden' : '' ?>><?= e((string) (error('cart') ?? '')) ?></p>
         <?php if ($can_pay): ?>
-        <button id="placeBtn" class="btn btn-copper w-full mt-5 !h-14 text-[16px]"><?= store_icon('lock-keyhole') ?> <span data-pay-for="pay"<?= $payPick === 'emi' ? ' hidden' : '' ?>>Place order &amp; pay <span data-paynow><?= e($payNow[$payPick]) ?></span></span><span data-pay-for="emi"<?= $payPick === 'emi' ? '' : ' hidden' ?>>Send EMI request</span></button>
+        <button id="placeBtn" class="btn btn-copper w-full mt-5 !h-14 text-[16px]"><?= store_icon('lock-keyhole') ?> <span data-pay-for="pay"<?= $payPick === 'emi' ? ' hidden' : '' ?>>Place order &amp; pay <span data-paynow><?= e($payNow0 ?? $payNow[$payPick]) ?></span></span><span data-pay-for="emi"<?= $payPick === 'emi' ? '' : ' hidden' ?>>Send EMI request</span></button>
         <p class="mt-3 text-[12.5px] text-ink-400 text-center" data-pay-for="pay"<?= $payPick === 'emi' ? ' hidden' : '' ?>>A payment window opens: 6 minutes for UPI, 30 minutes for netbanking. Your order is created when you submit your payment details.</p>
         <noscript><p class="mt-3 text-[13px] text-copper text-center">Paying online needs JavaScript. Turn it on, or <a class="font-semibold underline" href="<?= e(store_wa_link('Hello! I’d like to order the stones in my bag.')) ?>">order on WhatsApp</a>.</p></noscript>
         <?php else: ?>
@@ -183,6 +211,8 @@ $stateSelect = static function (string $name, string $selected, string $id) use 
       <dl class="mt-6 pt-5 border-t border-ink/10 space-y-2.5 text-[14.5px]">
         <div class="flex justify-between"><dt class="text-ink-500">Subtotal</dt><dd><?= e(store_inr($totals['subtotal'])) ?></dd></div>
         <?php if (($totals['set_discount'] ?? 0) > 0): ?><div class="flex justify-between text-teal"><dt>Scenario set discount</dt><dd class="font-semibold">−<?= e(store_inr($totals['set_discount'])) ?></dd></div><?php endif; ?>
+        <?php if (($totals['voucher_discount'] ?? 0) > 0): ?><div class="flex justify-between text-teal"><dt>Coin voucher</dt><dd class="font-semibold">−<?= e(store_inr($totals['voucher_discount'])) ?></dd></div><?php endif; ?>
+        <?php foreach ($totals['gifts'] ?? [] as $g): ?><div class="flex justify-between text-teal"><dt><?= store_icon('gift', '!w-4 !h-4 inline -mt-0.5') ?> <?= e($g['title']) ?></dt><dd class="font-semibold">Free</dd></div><?php endforeach; ?>
         <div class="flex justify-between"><dt class="text-ink-500">Delivery</dt><dd class="text-teal font-semibold">Included</dd></div>
         <?php if ($rate > 0): ?>
         <div data-tax="cgst_sgst"<?= Docs::taxMode(['gst_rate' => $rate, 'place_of_supply' => $state ?: $home_state]) === 'cgst_sgst' ? '' : ' hidden' ?> class="space-y-2.5">
@@ -197,18 +227,32 @@ $stateSelect = static function (string $name, string $selected, string $id) use 
         <div class="flex justify-between items-end pt-3 border-t border-ink/10"><dt class="font-semibold text-[16px]">Total</dt><dd class="font-display text-[26px] leading-none"><?= e(store_inr($totals['total'])) ?></dd></div>
       </dl>
       <div class="mt-4 rounded-2xl bg-ink text-cream p-4 space-y-1.5">
-        <div class="flex justify-between"><span>Pay now</span><b class="text-[18px]" data-paynow><?= e($payNow[$payPick] ?? store_inr($totals['total'])) ?></b></div>
+        <?php if ($coinJs): ?><p class="flex justify-between text-cream/80 text-[13.5px]" data-coin-line<?= $useCoins && ($cp0['coins'] ?? 0) > 0 ? '' : ' hidden' ?>><span>Paid with coins</span><span>−<span data-coin-v><?= e($cp0['v'] ?? '') ?></span></span></p><?php endif; ?>
+        <div class="flex justify-between"><span>Pay now</span><b class="text-[18px]" data-paynow><?= e($payNow0 ?? ($payNow[$payPick] ?? store_inr($totals['total']))) ?></b></div>
         <?php foreach (array_keys($methods) as $code): ?><p class="flex justify-between text-cream/70 text-[13px]" data-plan-note="<?= e($code) ?>"<?= $payPick === $code ? '' : ' hidden' ?>><span><?= e($notes[$code]) ?></span><?php if ($code === 'cash'): ?><span><?= e(store_inr($balance)) ?></span><?php endif; ?></p><?php endforeach; ?>
       </div>
       <script type="application/json" id="co-amounts"><?= store_json($payNow) ?></script>
+      <?php if (!empty($coin['vouchers']) || !empty($totals['voucher_skipped'])): $applied = $totals['voucher_ids'] ?? []; ?>
+      <div class="mt-4 rounded-2xl border border-ink/10 p-4">
+        <p class="font-semibold text-[14px] flex items-center gap-2"><?= store_icon('ticket', 'text-teal') ?> Coin vouchers</p>
+        <ul class="mt-2 space-y-2">
+          <?php foreach ($coin['vouchers'] as $vc): $on = in_array((int) $vc['id'], $applied, true); ?>
+          <li class="flex items-center gap-2 text-[13.5px]"><span class="flex-1 min-w-0 truncate"><?= e((string) $vc['title']) ?></span>
+            <button form="vch<?= (int) $vc['id'] ?>" class="shrink-0 h-8 px-3 rounded-full text-[12.5px] font-semibold <?= $on ? 'bg-teal text-white' : 'border border-ink/20 hover:border-ink/50' ?>"><?= $on ? '✓ Applied' : 'Apply' ?></button></li>
+          <?php endforeach; ?>
+        </ul>
+        <?php foreach ($totals['voucher_skipped'] ?? [] as $why): ?><p class="mt-2 text-[12.5px] text-copper"><?= e($why) ?></p><?php endforeach; ?>
+      </div>
+      <?php endif; ?>
     </aside>
   </form>
 </div>
+<?php foreach ($coin['vouchers'] ?? [] as $vc): $on = in_array((int) $vc['id'], $totals['voucher_ids'] ?? [], true); ?><form id="vch<?= (int) $vc['id'] ?>" method="post" action="<?= e((string) route('store.wallet.voucher', ['id' => $vc['id']])) ?>" hidden><?= csrf_field() ?><input type="hidden" name="on" value="<?= $on ? '0' : '1' ?>"><input type="hidden" name="back" value="/checkout"></form><?php endforeach; ?>
 <?php if ($account): ?><form id="coSignout" method="post" action="<?= e((string) route('store.signout')) ?>" hidden><?= csrf_field() ?></form><?php endif; ?>
 <?php if ($can_pay): ?>
 <?= store_partial('pay-window', [
     'start' => (string) route('store.checkout.start'), 'context' => 'checkout',
-    'amount' => $payNow[$payPick],
+    'amount' => $payNow0 ?? $payNow[$payPick],
     'mode' => 'checkout', 'form' => '#co', 'done' => (string) route('store.checkout.done'),
 ]) ?>
 <?php endif; ?>

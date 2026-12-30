@@ -175,7 +175,25 @@ final class CustomerAuth
             return $uid;
         });
 
+        self::coinsOnSignup($uid);
+
         return self::login(self::find($uid), !empty($in['remember']), $savedSlugs);
+    }
+
+    /** Coins (docs/coins.md): link the referral from the /r/{code} cookie, and the welcome bonus. Never throws. */
+    private static function coinsOnSignup(int $uid): void
+    {
+        try {
+            $cid = (int) DB::table('customers')->where('user_id', $uid)->value('id');
+            if ($cid <= 0 || !\App\Services\Coins\Settings::on()) {
+                return;
+            }
+            $code = is_string($_COOKIE[\App\Services\Coins\Referrals::COOKIE] ?? null) ? $_COOKIE[\App\Services\Coins\Referrals::COOKIE] : null;
+            \App\Services\Coins\Referrals::attach($cid, $code);
+            \App\Services\Coins\Rewards::welcome($cid);
+        } catch (\Throwable $e) {
+            error_log('Coins on sign-up failed: ' . $e->getMessage());
+        }
     }
 
     /**

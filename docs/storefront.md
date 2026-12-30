@@ -170,6 +170,10 @@ space" is a row of Amazon-style boxes (2×2 rooms each, "By origin" fills a shor
 unchanged. The home hero has no stone finder
 (removed 2026-12-29).
 
+Floating tab bar (2026-12-30): Home · Shop · **Wallet** · Cart · Account. Wallet (Sarada Coins,
+[coins.md](coins.md)) took Saved's place; Saved stays in Account and the header heart. When coins
+are switched off, Saved comes back.
+
 ## S6 — still to do
 
 - Admin: category cover uploader, tag icon picker, min qty / order step / per-variant pack in the

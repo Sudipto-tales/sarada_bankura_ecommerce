@@ -44,6 +44,11 @@ $channel = static fn(array $o): string => $o['channel'] === 'online' ? 'Website'
       <a href="<?= e(store_url($k === 'orders' ? '/account' : '/account/' . $k)) ?>" class="shrink-0 flex items-center gap-2.5 px-4 h-11 rounded-2xl text-[14px] font-semibold <?= $on ? 'bg-ink text-cream' : 'hover:bg-cream' ?>"<?= $on ? ' aria-current="page"' : '' ?>><?= store_icon($icon) ?><?= e($label) ?></a>
       <?php endforeach; ?>
       <a href="<?= e(store_url('/saved')) ?>" class="shrink-0 flex items-center gap-2.5 px-4 h-11 rounded-2xl text-[14px] font-semibold hover:bg-cream"><?= store_icon('heart') ?>Saved</a>
+      <?php if (\App\Services\Coins\Settings::on()): $cs = \App\Services\Coins\Settings::all(); ?>
+      <a href="<?= e(store_url('/wallet')) ?>" class="shrink-0 flex items-center gap-2.5 px-4 h-11 rounded-2xl text-[14px] font-semibold hover:bg-cream"><?= store_icon('wallet') ?>Wallet<?php if (!empty($customer['id'])): ?><span class="ml-auto text-[12px] font-bold bg-[#E9C46A] text-ink rounded-full px-2 py-0.5"><?= number_format(\App\Services\Coins\Wallet::chip((int) $customer['id'])) ?></span><?php endif; ?></a>
+      <a href="<?= e(store_url('/wallet/shop')) ?>" class="shrink-0 flex items-center gap-2.5 px-4 h-11 rounded-2xl text-[14px] font-semibold hover:bg-cream"><?= store_icon('gift') ?>Rewards</a>
+      <?php if ($cs['referral_enabled']): ?><a href="<?= e(store_url('/wallet/refer')) ?>" class="shrink-0 flex items-center gap-2.5 px-4 h-11 rounded-2xl text-[14px] font-semibold hover:bg-cream"><?= store_icon('qr-code') ?>Refer &amp; earn</a><?php endif; ?>
+      <?php endif; ?>
     </nav>
 
     <div class="min-w-0">

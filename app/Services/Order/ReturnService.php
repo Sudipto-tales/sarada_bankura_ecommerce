@@ -435,6 +435,13 @@ final class ReturnService
             }
         }
 
+        if ($r['request_type'] === 'return' && $credit > 0) {
+            try { // rewards this order earned are taken back while still in the return window (docs/coins.md)
+                \App\Services\Coins\Wallet::voidOrderRewards((int) $o['id'], 'Return ' . ($r['request_number'] ?? '') . ' on order ' . $o['order_number']);
+            } catch (\Throwable) {
+            }
+        }
+
         return ['credit' => (float) ($credit / 100), 'warnings' => $warnings];
     }
 

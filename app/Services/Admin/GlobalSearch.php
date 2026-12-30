@@ -36,6 +36,8 @@ final class GlobalSearch
         ['Payments', 'admin.payments', 'upi verify refund money', 'wallet', null],
         ['Payment accounts', 'admin.payments.accounts', 'upi bank account qr', 'landmark', null],
         ['Payment methods', 'admin.payments.methods', 'cash upi netbanking emi limit on off checkout', 'credit-card', 'settings.payment'],
+        ['Coins', 'admin.coins', 'coins wallet points rewards referral milestone streak value', 'coins', 'settings.payment'],
+        ['Coin shop', 'admin.coins.rewards', 'coins rewards gift voucher redeem shop', 'gift', 'settings.payment'],
         ['Returns', 'admin.returns', 'replacement refund return', 'undo-2', null],
         ['Return policies', 'admin.return-policies', 'return days policy', 'shield-check', null],
         ['Customers', 'admin.customers', 'clients buyers', 'users', null],
