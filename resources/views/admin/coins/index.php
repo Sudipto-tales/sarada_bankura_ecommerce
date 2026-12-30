@@ -3,6 +3,7 @@
  * Admin ▸ Coins ▸ Settings & report (docs/coins.md).
  *
  * @var array<string,mixed> $s @var list<array> $milestones @var array<string,int|float> $report @var list<array> $history
+ * @var list<array> $purchases coin buy requests (to verify first) @var list<array> $top customers holding the most coins
  */
 $active = 'coins';
 $title = 'Coins';
@@ -29,6 +30,25 @@ include __DIR__ . '/../partials/header.php';
   <div class="stat glass"><span class="metric-icon" style="background:#e4f4e9;color:#267a55"><i data-lucide="clock-3"></i></span><div><small>Waiting (return window)</small><b><?= $n($report['pending']) ?></b><em>usable after <?= (int) $s['hold_days'] ?> days</em></div></div>
   <div class="stat glass"><span class="metric-icon" style="background:#e3eefc;color:#2f5f9e"><i data-lucide="wallet"></i></span><div><small>Coins sold</small><b><?= \App\Services\Order\Money::inr($report['sold'], 0) ?></b><em><?= $n($report['paid_left']) ?> bought coins still unspent</em></div></div>
   <div class="stat glass"><span class="metric-icon" style="background:#efe7f6;color:#6f4a92"><i data-lucide="arrow-left-right"></i></span><div><small>Issued · used · expired</small><b><?= $n($report['issued']) ?></b><em><?= $n($report['used']) ?> used · <?= $n($report['expired']) ?> expired · <?= $n($report['referrals']) ?> referrals paid</em></div></div>
+</div>
+
+<div class="grid2" style="margin-top:18px;align-items:start">
+  <section class="card" id="purchases">
+    <div class="card-h"><div><div class="eyebrow">Buy requests</div><h3>Coin purchases</h3></div><a class="linkbtn" href="<?= route('admin.payments') ?>?tab=verify">Verify in Payments <i data-lucide="arrow-right"></i></a></div>
+    <div class="tablewrap" style="border:0;margin-top:8px"><table class="data"><thead><tr><th>Customer</th><th class="r">Coins</th><th class="r">Pays</th><th>Status</th></tr></thead><tbody>
+      <?php foreach ($purchases as $p): ?><tr><td><a class="ord-no" href="<?= route('admin.coins.wallet', ['id' => $p['customer_id']]) ?>"><b><?= e((string) $p['name']) ?></b></a><small class="block muted text-xs"><?= e((string) $p['number']) ?> · <?= e(date('j M, g:i a', strtotime((string) $p['created_at']))) ?></small></td>
+        <td class="r"><?= $n((int) $p['coins'] + (int) $p['bonus_coins']) ?></td><td class="r"><?= \App\Services\Order\Money::inr($p['total'], 0) ?></td>
+        <td><?= ['submitted' => '<span class="ord-st ord-amber">To verify</span>', 'paid' => '<span class="ord-st ord-green">Added</span>', 'rejected' => '<span class="ord-st ord-red">Rejected</span>', 'expired' => '<span class="ord-st ord-grey">Not paid</span>'][$p['status']] ?? e((string) $p['status']) ?></td></tr><?php endforeach; ?>
+      <?php if (!$purchases): ?><tr><td colspan="4" class="muted">No coin purchases yet.</td></tr><?php endif; ?>
+    </tbody></table></div>
+  </section>
+  <section class="card">
+    <div class="card-h"><div><div class="eyebrow">Top wallets</div><h3>Customers holding the most coins</h3></div><a class="linkbtn" href="<?= route('admin.coins.wallets') ?>">All wallets <i data-lucide="arrow-right"></i></a></div>
+    <div class="tablewrap" style="border:0;margin-top:8px"><table class="data"><thead><tr><th>Customer</th><th class="r">Coins</th><th class="r">Worth</th></tr></thead><tbody>
+      <?php foreach ($top as $t): ?><tr><td><a class="ord-no" href="<?= route('admin.coins.wallet', ['id' => $t['id']]) ?>"><b><?= e((string) $t['name']) ?></b></a><small class="block muted text-xs"><?= e(\App\Services\Customer\Phone::format((string) $t['phone'])) ?></small></td><td class="r"><b><?= $n($t['coins']) ?></b></td><td class="r"><?= $worth((int) $t['coins']) ?></td></tr><?php endforeach; ?>
+      <?php if (!$top): ?><tr><td colspan="3" class="muted">No coins in wallets yet.</td></tr><?php endif; ?>
+    </tbody></table></div>
+  </section>
 </div>
 
 <form method="post" action="<?= route('admin.coins.settings') ?>" class="stack" style="gap:16px;margin-top:18px">

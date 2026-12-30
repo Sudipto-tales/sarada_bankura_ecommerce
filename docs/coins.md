@@ -84,7 +84,9 @@ Checkout::start ─ use_coins? ─ Pay::plan (balance, cap, due now)
   quick actions, milestones + streak, refer banner, coin shop rail, activity), `/wallet/buy`,
   `/wallet/refer`, `/wallet/shop`, `/wallet/history`. Checkout has a "Use N coins" box and
   coin vouchers.
-- Admin: **Coins** (report, settings, milestone tiers, audit log) · **Coin shop** · **Customer
+- Admin: the customer profile has a **Coins** card (usable, waiting, held, bought vs free, last
+  activity, coin purchases). **Coins** page: report, coin purchase requests (to verify first), the
+  customers holding the most coins, settings, milestone tiers, audit log · **Coin shop** · **Customer
   wallets** (ledger, add / take away coins with a reason). Permissions: `settings.payment` for
   settings, shop and adjustments; `payments.view` to see wallets.
 

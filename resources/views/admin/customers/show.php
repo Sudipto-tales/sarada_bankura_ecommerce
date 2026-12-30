@@ -46,6 +46,27 @@ include __DIR__ . '/../partials/header.php';
       </div>
     </section>
 
+    <?php if (\App\Services\Coins\Settings::ready()): // Sarada Coins (docs/coins.md)
+        $coinBal = \App\Services\Coins\Wallet::balance($cid);
+        $coinRows = \App\Services\Coins\Wallet::history($cid, 5);
+        $coinBuys = \App\Services\Coins\Purchases::list($cid, 3); ?>
+    <section class="card" id="coins">
+      <div class="card-h"><div><div class="eyebrow">Wallet</div><h3>Coins</h3></div><a class="linkbtn" href="<?= route('admin.coins.wallet', ['id' => $cid]) ?>">Full history &amp; adjust <i data-lucide="arrow-right"></i></a></div>
+      <div class="cu-stats four">
+        <div class="t-gold"><small>Usable</small><b><?= number_format($coinBal['available']) ?></b><small>= <?= $cuMoney($coinBal['value']) ?></small></div>
+        <div class="t-green"><small>Waiting (return window)</small><b><?= number_format($coinBal['pending']) ?></b></div>
+        <div class="t-blue"><small>Held by a payment</small><b><?= number_format($coinBal['held']) ?></b></div>
+        <div class="t-sand"><small>Bought · free</small><b><?= number_format($coinBal['paid']) ?> · <?= number_format($coinBal['promo']) ?></b></div>
+      </div>
+      <?php if ($coinRows): ?>
+      <ul class="text-sm" style="list-style:none;margin:12px 0 0;padding:0">
+        <?php foreach ($coinRows as $r): ?><li style="display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-top:1px solid rgba(0,0,0,.05)"><span><?= e((string) ($r['note'] ?: ucfirst((string) $r['type']))) ?> <span class="muted text-xs">· <?= e(date('j M Y', strtotime((string) $r['created_at']))) ?></span></span><b style="color:<?= (int) $r['coins'] > 0 ? '#267a55' : 'inherit' ?>"><?= (int) $r['coins'] > 0 ? '+' : '' ?><?= number_format((int) $r['coins']) ?></b></li><?php endforeach; ?>
+      </ul>
+      <?php else: ?><p class="text-sm muted" style="margin:10px 0 0">No coins yet.</p><?php endif; ?>
+      <?php foreach ($coinBuys as $cb): ?><p class="text-xs muted" style="margin:8px 0 0"><i data-lucide="wallet" style="width:13px;vertical-align:-2px"></i> Bought <?= number_format((int) $cb['coins'] + (int) $cb['bonus_coins']) ?> coins for <?= $cuMoney($cb['total']) ?> · <?= e((string) $cb['number']) ?> · <b><?= e(['submitted' => 'to verify', 'paid' => 'added', 'rejected' => 'rejected', 'expired' => 'not paid'][$cb['status']] ?? $cb['status']) ?></b></p><?php endforeach; ?>
+    </section>
+    <?php endif; ?>
+
     <section class="card">
       <div class="card-h"><div><div class="eyebrow">Delivery &amp; billing</div><h3>Addresses</h3></div><a class="linkbtn" href="<?= route('admin.customers.edit', ['id' => $cid]) ?>">Manage <i data-lucide="arrow-right"></i></a></div>
       <?php if ($addresses): ?>

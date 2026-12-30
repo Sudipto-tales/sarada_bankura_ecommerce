@@ -47,6 +47,10 @@ class CoinController
             'milestones' => Settings::milestones(),
             'report' => $report,
             'history' => Audit::history('coin_settings', 15),
+            'purchases' => DB::select('SELECT co.*, c.name, c.phone FROM coin_orders co JOIN customers c ON c.id = co.customer_id
+                WHERE co.status <> \'open\' ORDER BY CASE co.status WHEN \'submitted\' THEN 0 ELSE 1 END, co.id DESC LIMIT 30'),
+            'top' => DB::select("SELECT c.id, c.name, c.phone, SUM(l.remaining) AS coins FROM coin_lots l JOIN customers c ON c.id = l.customer_id
+                WHERE l.status = 'active' AND l.remaining > 0 GROUP BY c.id, c.name, c.phone ORDER BY coins DESC LIMIT 10"),
         ]);
     }
 

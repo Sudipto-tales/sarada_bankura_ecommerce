@@ -293,5 +293,8 @@ return function (Assert $assert): void {
     $assert->that('admin: coin shop list + form', str_contains($html, '₹200 off') && str_contains($html, 'name="discount_value"'));
     $html = (string) $c->wallet((string) $friend)->getContent();
     $assert->that('admin: one wallet with ledger and adjust form', str_contains($html, 'Add or take away coins') && str_contains($html, 'Pack bonus') && str_contains($html, 'Vouchers'));
+    $assert->that('admin: coin purchases + top wallets on the Coins page', str_contains($html = (string) $c->index()->getContent(), 'Coin purchases') && str_contains($html, 'Customers holding the most coins') && str_contains($html, 'Arjun Das'));
+    $html = (string) (new \App\Controllers\Admin\CustomerController())->show(new Request('GET', '/admin/customers', [], [], [], [], [], null), (string) $friend)->getContent();
+    $assert->that('admin: customer profile shows the coins card', str_contains($html, 'id="coins"') && str_contains($html, 'Bought ') && str_contains($html, 'Full history'));
     $assert->that('admin: wallets list', str_contains((string) $c->wallets(new Request('GET', '/admin/coins/wallets', [], [], [], [], [], null))->getContent(), 'Arjun Das'));
 };
